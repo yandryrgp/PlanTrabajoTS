@@ -37,6 +37,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TareaItem | null>(null);
   const [sendStatusMsg, setSendStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [isSendingPlan, setIsSendingPlan] = useState(false);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
 
   // Directives and Assigned Tasks
@@ -321,8 +322,9 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     }
   };
 
-  // Send to shared folder
-  const handleSendToBoss = () => {
+  // Send to the server and show success only after SQLite confirms the submission.
+  const handleSendToBoss = async () => {
+    if (isSendingPlan) return;
     if (!plan.especialista.trim()) {
       alert('Debe especificar el nombre del especialista antes de enviar el plan.');
       return;
@@ -332,17 +334,24 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       return;
     }
 
+    setIsSendingPlan(true);
+    setSendStatusMsg(null);
     try {
-      const sent = SharedStorage.sendPlanToSharedFolder(plan);
+      const sent = await SharedStorage.sendPlanToSharedFolder(plan);
       onUpdatePlan({ ...plan, status: 'Enviado' });
-      setSendStatusMsg({ 
-        type: 'success', 
-        text: `¡Plan v${sent.version} remitido con éxito a la Jefatura (guardado en SQLite plantrabajo.db)! Ahora el Jefe puede visualizarlo y auditarlo.` 
+      setSendStatusMsg({
+        type: 'success',
+        text: `El servidor confirmó el registro del plan v${sent.version}. Ya está disponible para la Jefatura.`
       });
-      setTimeout(() => setSendStatusMsg(null), 4000);
     } catch (err) {
-      setSendStatusMsg({ type: 'error', text: 'Error al enviar el plan a la base de datos SQLite.' });
-      setTimeout(() => setSendStatusMsg(null), 4000);
+      const detail = err instanceof Error ? err.message : 'Error desconocido de comunicación.';
+      setSendStatusMsg({
+        type: 'error',
+        text: `No se confirmó el envío. El borrador se conserva en este equipo. ${detail}`
+      });
+    } finally {
+      setIsSendingPlan(false);
+      setTimeout(() => setSendStatusMsg(null), 7000);
     }
   };
 
@@ -643,10 +652,11 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
           {/* Send to Boss */}
           <button
             onClick={handleSendToBoss}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
-            title="Enviar plan a la carpeta compartida del Jefe"
+            disabled={isSendingPlan}
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
+            title="Enviar plan al servidor para la Jefatura"
           >
-            <Send className="w-3.5 h-3.5" /> Enviar al Jefe
+            <Send className="w-3.5 h-3.5" /> {isSendingPlan ? 'Enviando…' : 'Enviar al Jefe'}
           </button>
         </div>
 
