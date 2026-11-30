@@ -9,6 +9,7 @@ import { PlanTrabajo, TareaItem, ProjectCatalogItem, BossDirective, AssignedTask
 import { parseDuration, formatDurationTotal } from '../utils/durationParser';
 import { exportPlanToPdf } from '../utils/pdfExporter';
 import { SharedStorage } from '../services/sharedStorage';
+import { sqliteService } from '../services/sqliteService';
 import { ProjectManagerModal } from './ProjectManagerModal';
 import { TaskEditorModal } from './TaskEditorModal';
 
@@ -83,8 +84,8 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
 
   useEffect(() => {
     refreshBossData();
-    const timer = setInterval(refreshBossData, 10000);
-    return () => clearInterval(timer);
+    // Server polling updates the shared cache; subscribe to those changes.
+    return sqliteService.subscribe(refreshBossData);
   }, [plan.especialista, plan.mes]);
 
   // Autosave timer every 12 seconds
