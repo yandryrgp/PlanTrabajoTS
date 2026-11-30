@@ -47,23 +47,23 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col">
-        
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4 animate-fadeIn">
+      <div className="bg-white dark:bg-[#111827] rounded-2xl shadow-2xl w-full max-w-md overflow-hidden border border-slate-200 dark:border-slate-800 flex flex-col">
+
         {/* Header */}
-        <div className="px-6 py-5 bg-gradient-to-r from-slate-900 to-violet-950 text-white flex items-center justify-between border-b border-slate-800">
+        <div className="px-6 py-4 bg-slate-50/80 dark:bg-[#0E1420] flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-violet-600/30 border border-violet-500/40 flex items-center justify-center text-violet-300">
-              <ShieldCheck className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/60 border border-teal-200/80 dark:border-teal-800/70 flex items-center justify-center text-teal-600 dark:text-teal-400">
+              <ShieldCheck className="w-4.5 h-4.5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Seguridad de Jefatura</h2>
-              <p className="text-xs text-slate-400">Modificar contraseña de acceso</p>
+              <h2 className="text-base font-display font-bold text-slate-900 dark:text-white tracking-tight">Seguridad de Jefatura</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">Modificar contraseña de acceso</p>
             </div>
           </div>
-          <button 
+          <button
             onClick={onClose}
-            className="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition-colors"
+            className="p-1.5 rounded-lg hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
@@ -71,11 +71,11 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
 
         {/* Form */}
         <form onSubmit={handleChangePassword} className="p-6 space-y-4">
-          
+
           {statusMsg && (
             <div className={`p-3 rounded-xl text-xs flex items-center gap-2 ${
-              statusMsg.type === 'success' 
-                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900' 
+              statusMsg.type === 'success'
+                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900'
                 : 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900'
             }`}>
               <AlertCircle className="w-4 h-4 shrink-0" />
@@ -84,20 +84,20 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Contraseña Actual
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5 flex items-center gap-1.5">
+              <KeyRound className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" /> Contraseña Actual
             </label>
             <input
               type="password"
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
               placeholder="Ingrese clave actual"
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 text-slate-900 dark:text-white"
+              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-slate-900 dark:text-white transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Nueva Contraseña
             </label>
             <input
@@ -105,12 +105,12 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="Nueva clave"
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 text-slate-900 dark:text-white"
+              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-slate-900 dark:text-white transition-colors"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+            <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1.5">
               Confirmar Nueva Contraseña
             </label>
             <input
@@ -118,18 +118,18 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Repita la nueva clave"
-              className="w-full px-3 py-2 text-sm bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-violet-500 text-slate-900 dark:text-white"
+              className="w-full px-3.5 py-2.5 text-sm bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-teal-500/40 focus:border-teal-500 text-slate-900 dark:text-white transition-colors"
             />
           </div>
 
-          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={() => {
                 onLockSession();
                 onClose();
               }}
-              className="text-xs text-rose-500 hover:text-rose-600 font-semibold"
+              className="text-xs text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 font-semibold transition-colors"
             >
               Bloquear sesión ahora
             </button>
@@ -143,7 +143,7 @@ export const BossSecuritySettingsModal: React.FC<BossSecuritySettingsModalProps>
               </button>
               <button
                 type="submit"
-                className="px-4 py-2 bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm"
+                className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs"
               >
                 <Check className="w-4 h-4" /> Guardar
               </button>

@@ -384,280 +384,335 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const getStatusBadge = (st?: PlanStatus) => {
     switch (st) {
       case 'Aprobado':
-        return <span className="px-2.5 py-1 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 text-xs font-bold inline-flex items-center gap-1"><Check className="w-3.5 h-3.5" /> Plan Aprobado</span>;
+        return (
+          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Check className="w-3.5 h-3.5 shrink-0" /> Plan Aprobado
+          </span>
+        );
       case 'Con Observaciones':
-        return <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 text-xs font-bold inline-flex items-center gap-1"><AlertTriangle className="w-3.5 h-3.5" /> Con Observaciones</span>;
+        return (
+          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+            <AlertTriangle className="w-3.5 h-3.5 shrink-0" /> Con Observaciones
+          </span>
+        );
       case 'Rechazado':
-        return <span className="px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300 text-xs font-bold inline-flex items-center gap-1"><XCircle className="w-3.5 h-3.5" /> Rechazado</span>;
+        return (
+          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+            <XCircle className="w-3.5 h-3.5 shrink-0" /> Rechazado
+          </span>
+        );
       case 'Enviado':
-        return <span className="px-2.5 py-1 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 text-xs font-bold inline-flex items-center gap-1"><Clock className="w-3.5 h-3.5" /> Enviado (Pendiente de Revisión)</span>;
+        return (
+          <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap">
+            <Clock className="w-3.5 h-3.5 shrink-0" /> Enviado · Pendiente de Revisión
+          </span>
+        );
       default:
-        return hasUnsavedChanges ? <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 text-xs font-medium">Borrador en Edición</span> : null;
+        return hasUnsavedChanges ? (
+          <span className="text-xs font-medium text-amber-600 dark:text-amber-400 inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-amber-500" /> Cambios sin guardar
+          </span>
+        ) : (
+          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            Borrador
+          </span>
+        );
     }
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6 animate-fadeIn">
-      
-      {/* BOSS DIRECTIVES NOTIFICATION BANNER */}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 animate-fadeIn">
+
+      {/* BOSS DIRECTIVES BANNER */}
       {directives.length > 0 && (
-        <div className="bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent rounded-2xl p-4 border border-amber-200 dark:border-amber-900/60 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-amber-500 text-white">
+        <section className="bg-white dark:bg-[#111827] rounded-2xl border border-amber-200/90 dark:border-amber-900/60 border-l-4 border-l-amber-500 overflow-hidden">
+          <div className="px-5 py-3.5 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
                 <Megaphone className="w-4 h-4" />
-              </span>
+              </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Orientaciones Oficiales de la Jefatura ({directives.length})
+                <h4 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  Orientaciones Oficiales de la Jefatura
+                  <span className="ml-2 text-xs font-mono font-medium text-amber-600 dark:text-amber-400 tabular-nums">
+                    ({directives.length})
+                  </span>
                 </h4>
-                <p className="text-[11px] text-slate-500">Indicaciones para la confección del plan de trabajo</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Indicaciones vigentes para la confección del plan mensual
+                </p>
               </div>
             </div>
 
             <button
               onClick={() => setShowDirectives(!showDirectives)}
-              className="text-xs text-amber-700 dark:text-amber-400 font-semibold flex items-center gap-1 hover:underline"
+              className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 flex items-center gap-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
+              <span>{showDirectives ? 'Ocultar' : 'Mostrar'}</span>
               {showDirectives ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
             </button>
           </div>
 
           {showDirectives && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div className="border-t border-amber-100 dark:border-amber-900/40 divide-y md:divide-y-0 md:grid md:grid-cols-2 md:divide-x divide-slate-200/80 dark:divide-slate-800/80 bg-amber-50/25 dark:bg-amber-950/10">
               {directives.map(dir => (
-                <div key={dir.id} className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-amber-100 dark:border-amber-950 shadow-xs space-y-1">
-                  <div className="flex items-center justify-between">
+                <div key={dir.id} className="px-5 py-3.5 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-bold text-slate-900 dark:text-white">{dir.title}</span>
-                    <span className="text-[10px] font-bold uppercase text-amber-600 dark:text-amber-400">{dir.priority}</span>
+                    <span className={`text-[10px] font-bold uppercase tracking-wider shrink-0 ${
+                      dir.priority === 'urgente'
+                        ? 'text-rose-600 dark:text-rose-400'
+                        : dir.priority === 'alta'
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-blue-600 dark:text-blue-400'
+                    }`}>
+                      Prioridad {dir.priority}
+                    </span>
                   </div>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{dir.content}</p>
                 </div>
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {/* PLAN STATUS & BOSS FEEDBACK ALERT */}
       {plan.status === 'Con Observaciones' && plan.comments && plan.comments.length > 0 && (
-        <div className="p-4 bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 rounded-2xl space-y-2 animate-fadeIn">
-          <div className="flex items-center gap-2 text-amber-800 dark:text-amber-300">
-            <AlertTriangle className="w-5 h-5 shrink-0" />
-            <h4 className="text-sm font-bold">La Jefatura ha solicitado ajustes en su plan de trabajo</h4>
+        <section className="bg-white dark:bg-[#111827] border border-amber-300 dark:border-amber-800/80 border-l-4 border-l-amber-500 rounded-2xl p-5 space-y-3 animate-fadeIn">
+          <div className="flex items-center gap-2.5 text-amber-800 dark:text-amber-300">
+            <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600 dark:text-amber-400" />
+            <h4 className="font-display text-sm font-bold">La Jefatura ha solicitado ajustes en su plan de trabajo</h4>
           </div>
-          <div className="space-y-1.5 pl-7">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800 pl-7">
             {plan.comments.map(c => (
-              <div key={c.id} className="text-xs text-slate-800 dark:text-slate-200 bg-white/70 dark:bg-slate-900/70 p-2.5 rounded-xl border border-amber-200 dark:border-amber-900">
-                <span className="font-semibold text-indigo-600 dark:text-indigo-400">{c.author}: </span>
-                <span>"{c.text}"</span>
-                <span className="text-[10px] text-slate-400 block mt-0.5">{new Date(c.date).toLocaleString()}</span>
+              <div key={c.id} className="py-2.5 first:pt-0 last:pb-0 text-xs text-slate-800 dark:text-slate-200">
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <span className="font-semibold text-teal-700 dark:text-teal-400">{c.author}</span>
+                  <span className="text-[10px] font-mono tabular-nums text-slate-400">{new Date(c.date).toLocaleString()}</span>
+                </div>
+                <p className="text-slate-700 dark:text-slate-300 leading-relaxed">"{c.text}"</p>
               </div>
             ))}
-            <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium pt-1">
-              Realice las modificaciones correspondientes y vuelva a presionar "Enviar al Jefe" para remitir una nueva versión.
-            </p>
           </div>
-        </div>
+          <p className="text-[11px] text-amber-700 dark:text-amber-400 font-medium pl-7">
+            Realice las modificaciones correspondientes y vuelva a presionar «Enviar al Jefe» para remitir una nueva versión.
+          </p>
+        </section>
       )}
 
       {/* PENDING ASSIGNED TASKS FROM BOSS */}
       {pendingAssignedTasks.length > 0 && (
-        <div className="p-4 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-900 rounded-2xl space-y-3 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="p-1.5 rounded-lg bg-indigo-600 text-white">
+        <section className="bg-white dark:bg-[#111827] border border-blue-200 dark:border-blue-900/60 border-l-4 border-l-blue-600 rounded-2xl overflow-hidden animate-fadeIn">
+          <div className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800">
+            <div className="flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-blue-50 dark:bg-blue-950/60 border border-blue-200 dark:border-blue-800/70 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
                 <BookmarkCheck className="w-4 h-4" />
-              </span>
+              </div>
               <div>
-                <h4 className="text-xs font-bold text-slate-900 dark:text-white">
-                  Tareas Asignadas por la Jefatura ({pendingAssignedTasks.length} pendientes)
+                <h4 className="font-display text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
+                  Tareas Asignadas por la Jefatura
+                  <span className="ml-2 font-mono text-xs text-blue-600 dark:text-blue-400 tabular-nums">
+                    ({pendingAssignedTasks.length} pendientes)
+                  </span>
                 </h4>
-                <p className="text-[11px] text-slate-500">La jefatura ha delegado estas tareas institucionales o específicas.</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  Incorpore estas actividades delegadas directamente a su plan actual
+                </p>
               </div>
             </div>
 
             <button
               onClick={handleImportAllAssigned}
-              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors shadow-xs"
+              className="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Check className="w-3.5 h-3.5" /> Incorporar Todas
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
             {pendingAssignedTasks.map(task => (
-              <div key={task.id} className="p-3 bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-950 flex items-center justify-between gap-3 shadow-xs">
-                <div>
-                  <span className="text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wide block">
-                    {task.proyecto} · {task.dia} días
-                  </span>
-                  <h5 className="text-xs font-bold text-slate-800 dark:text-slate-200">{task.tarea}</h5>
+              <div key={task.id} className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-blue-600 dark:text-blue-400 flex items-center gap-1.5">
+                    <span>{task.proyecto}</span>
+                    <span className="text-slate-300 dark:text-slate-700">·</span>
+                    <span className="font-mono tabular-nums">{task.dia} días</span>
+                  </div>
+                  <h5 className="text-xs font-semibold text-slate-800 dark:text-slate-200 truncate">{task.tarea}</h5>
                 </div>
                 <button
                   onClick={() => handleImportAssignedTask(task)}
-                  className="px-2.5 py-1 bg-indigo-100 hover:bg-indigo-200 dark:bg-indigo-900/60 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-lg shrink-0 transition-colors"
+                  className="px-3 py-1.5 bg-blue-50 hover:bg-blue-100 dark:bg-blue-950/60 dark:hover:bg-blue-900/70 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800/70 text-xs font-semibold rounded-lg shrink-0 transition-colors whitespace-nowrap cursor-pointer"
                 >
                   + Agregar
                 </button>
               </div>
             ))}
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Top Header Card */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
-        
-        <div className="space-y-4 flex-1">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-2 flex-wrap">
-              <span className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">
-                Perfil Especialista
-              </span>
-              {getStatusBadge(plan.status)}
-              <span className="text-xs font-mono text-slate-400">Schema v{plan.schemaVersion || 1}</span>
-            </div>
-
-            {currentUser && (
-              <div className="flex items-center gap-2 text-xs bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 px-2.5 py-1 rounded-xl">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span className="text-slate-600 dark:text-slate-300">
-                  Sesión activa: <strong className="text-indigo-700 dark:text-indigo-300">{currentUser.name}</strong>
+      {/* TOP PLAN OVERVIEW & METADATA */}
+      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+        <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div className="space-y-4 flex-1 min-w-0">
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">
+                  Espacio del Especialista
                 </span>
-                {onSwitchUser && (
-                  <button 
-                    onClick={onSwitchUser}
-                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold ml-1"
-                  >
-                    (Cambiar)
-                  </button>
-                )}
+                <span className="text-slate-300 dark:text-slate-700">·</span>
+                {getStatusBadge(plan.status)}
               </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-indigo-500" /> Especialista Responsable
-              </label>
-              <input
-                type="text"
-                value={currentUser?.name || plan.especialista}
-                readOnly
-                aria-readonly="true"
-                className="w-full px-3 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 cursor-not-allowed"
-                title="El responsable corresponde a la cuenta autenticada y no se puede modificar."
-              />
+              {currentUser && (
+                <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <span>
+                    Cuenta: <strong className="font-semibold text-slate-800 dark:text-slate-200">{currentUser.name}</strong>
+                  </span>
+                  {onSwitchUser && (
+                    <button
+                      onClick={onSwitchUser}
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline font-semibold cursor-pointer"
+                    >
+                      Cambiar
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
-                <Calendar className="w-3.5 h-3.5 text-indigo-500" /> Período / Mes del Plan
-              </label>
-              <input
-                type="text"
-                value={plan.mes}
-                onChange={(e) => handleHeaderChange('mes', e.target.value)}
-                className="w-full px-3 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
-                placeholder="Ej. Noviembre 2026"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-slate-400" /> Especialista Responsable
+                </label>
+                <input
+                  type="text"
+                  value={currentUser?.name || plan.especialista}
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full px-3.5 py-2 text-sm font-semibold bg-slate-100/90 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 rounded-xl text-slate-600 dark:text-slate-300 cursor-not-allowed"
+                  title="El responsable corresponde a la cuenta autenticada y no se puede modificar."
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
+                  <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Período / Mes del Plan
+                </label>
+                <input
+                  type="text"
+                  value={plan.mes}
+                  onChange={(e) => handleHeaderChange('mes', e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/25 text-slate-900 dark:text-white transition-colors"
+                  placeholder="Ej. Noviembre 2026"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Clean Hairline-Divided Metrics Strip */}
+          <div className="grid grid-cols-2 lg:flex lg:items-center border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 pt-4 lg:pt-0 lg:pl-6 gap-6 shrink-0">
+            <div className="lg:min-w-[100px]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                Total Tareas
+              </span>
+              <span className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white">
+                {plan.tareas.length}
+              </span>
+            </div>
+
+            <div className="border-l border-slate-200 dark:border-slate-800 pl-6 lg:min-w-[130px]">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 block mb-1">
+                Duración Total
+              </span>
+              <span className="font-mono tabular-nums text-2xl font-bold text-blue-600 dark:text-blue-400">
+                {formatDurationTotal(totalDays)}
+              </span>
             </div>
           </div>
         </div>
+      </section>
 
-        {/* Quick Stats & Duration */}
-        <div className="flex flex-col sm:flex-row md:flex-col gap-3 justify-center border-t md:border-t-0 md:border-l border-slate-200 dark:border-slate-800 pt-4 md:pt-0 md:pl-6">
-          <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700 text-center">
-            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 block">Total Tareas</span>
-            <span className="text-xl font-bold text-slate-900 dark:text-white">{plan.tareas.length}</span>
-          </div>
-          <div className="bg-indigo-50 dark:bg-indigo-950/40 p-3 rounded-xl border border-indigo-100 dark:border-indigo-900 text-center">
-            <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 block">Duración Estimada</span>
-            <span className="text-xl font-bold text-indigo-700 dark:text-indigo-300">{formatDurationTotal(totalDays)}</span>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Action Toolbar */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
-        
+      {/* ACTION TOOLBAR */}
+      <section className="bg-white dark:bg-[#111827] rounded-2xl px-4 py-3 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          {/* Add Task */}
           <button
             onClick={() => { setEditingTask(null); setIsTaskEditorOpen(true); }}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Añadir Tarea
           </button>
 
-          {/* Project Manager */}
           <button
             onClick={() => setIsProjectManagerOpen(true)}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors"
+            className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <FolderKanban className="w-4 h-4 text-indigo-500" /> Proyectos ({projects.length})
+            <FolderKanban className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>Proyectos</span>
+            <span className="font-mono tabular-nums text-slate-400">({projects.length})</span>
           </button>
 
-          {/* Template (uses Boss's template) */}
           <button
             onClick={handleInsertTemplate}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Insertar Plantilla de Tareas Internas (definida por Jefatura)"
           >
             <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Plantilla Interna
           </button>
 
-          {/* Autocomplete */}
           <button
             onClick={handleAutocomplete}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Completar campos vacíos"
           >
             Autocompletar
           </button>
 
-          {/* Undo */}
           <button
             onClick={handleUndo}
-            className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors"
+            className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Deshacer última acción (Ctrl+Z)"
           >
-            <Undo2 className="w-3.5 h-3.5 text-slate-500" /> Deshacer
+            <Undo2 className="w-3.5 h-3.5 text-slate-400" /> Deshacer
           </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* New Plan */}
-          <button
-            onClick={handleNewPlan}
-            className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl transition-colors"
-            title="Nuevo plan (Ctrl+N)"
-          >
-            <FileSpreadsheet className="w-4 h-4" />
-          </button>
+          <div className="flex items-center bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl p-0.5">
+            <button
+              onClick={handleNewPlan}
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
+              title="Nuevo plan (Ctrl+N)"
+              aria-label="Nuevo plan"
+            >
+              <FileSpreadsheet className="w-4 h-4" />
+            </button>
 
-          {/* Open JSON */}
-          <label className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl cursor-pointer transition-colors" title="Abrir archivo JSON (Ctrl+O)">
-            <Upload className="w-4 h-4" />
-            <input type="file" accept=".json" onChange={handleOpenJson} className="hidden" />
-          </label>
+            <label
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg cursor-pointer transition-colors"
+              title="Abrir archivo JSON (Ctrl+O)"
+              aria-label="Abrir archivo JSON"
+            >
+              <Upload className="w-4 h-4" />
+              <input type="file" accept=".json" onChange={handleOpenJson} className="hidden" />
+            </label>
 
-          {/* Save JSON */}
-          <button
-            onClick={handleSaveJson}
-            className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 rounded-xl transition-colors"
-            title="Guardar JSON (Ctrl+S)"
-          >
-            <Download className="w-4 h-4" />
-          </button>
+            <button
+              onClick={handleSaveJson}
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 rounded-lg transition-colors cursor-pointer"
+              title="Guardar JSON (Ctrl+S)"
+              aria-label="Guardar JSON"
+            >
+              <Download className="w-4 h-4" />
+            </button>
+          </div>
 
-          {/* Export PDF */}
           <button
             onClick={() => exportPlanToPdf(plan)}
-            className="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors shadow-sm"
+            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/70 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Exportar a PDF (Ctrl+P)"
           >
             <FileText className="w-3.5 h-3.5" /> PDF
@@ -666,95 +721,130 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
           <button
             onClick={handleSavePlan}
             disabled={isSavingChanges || isSendingPlan}
-            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
-            title="Guardar cambios en la base de datos SQLite"
+            className="px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-900 disabled:opacity-60 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            title="Guardar cambios en el servidor"
           >
             <Save className="w-3.5 h-3.5" /> {isSavingChanges ? 'Guardando…' : 'Guardar'}
           </button>
 
-          {/* Send to Boss */}
           <button
             onClick={handleSendToBoss}
             disabled={isSendingPlan}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
+            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 disabled:cursor-wait text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             title="Enviar plan al servidor para la Jefatura"
           >
             <Send className="w-3.5 h-3.5" /> {isSendingPlan ? 'Enviando…' : 'Enviar al Jefe'}
           </button>
         </div>
+      </section>
 
-      </div>
-
-      {/* Status alerts */}
+      {/* STATUS ALERTS */}
       {sendStatusMsg && (
-        <div className={`p-4 rounded-xl text-xs font-semibold flex items-center gap-2 animate-fadeIn ${
-          sendStatusMsg.type === 'success' 
-            ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900' 
-            : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900'
-        }`}>
-          {sendStatusMsg.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
-          {sendStatusMsg.text}
+        <div
+          className={`px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5 animate-fadeIn border border-l-4 ${
+            sendStatusMsg.type === 'success'
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-900/70 border-l-emerald-600'
+              : 'bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200 border-rose-200 dark:border-rose-900/70 border-l-rose-600'
+          }`}
+        >
+          {sendStatusMsg.type === 'success' ? (
+            <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+          ) : (
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-600 dark:text-rose-400" />
+          )}
+          <span>{sendStatusMsg.text}</span>
         </div>
       )}
 
       {autosaveNotice && (
-        <div className="text-right text-[11px] font-mono text-slate-400 italic">
+        <div className="text-right text-xs font-medium text-slate-500 dark:text-slate-400">
           {autosaveNotice}
         </div>
       )}
 
-      {/* Task Table */}
-      <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+      {/* TASK DATA TABLE */}
+      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+              <tr className="bg-slate-50 dark:bg-[#0E1420] text-slate-500 dark:text-slate-400 text-[11px] font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
                 <th className="py-3 px-4 w-12 text-center">No</th>
                 <th className="py-3 px-4">Especialista</th>
                 <th className="py-3 px-4">Proyecto</th>
                 <th className="py-3 px-4">Descripción de la Tarea</th>
-                <th className="py-3 px-4 w-24 text-center">Días</th>
+                <th className="py-3 px-4 w-24 text-right">Días</th>
                 <th className="py-3 px-4 w-32">Dependencia</th>
                 <th className="py-3 px-4 w-36 text-right">Acciones</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800 text-sm">
+            <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80 text-sm">
               {plan.tareas.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <p className="font-medium">No hay tareas registradas en este plan.</p>
-                    <p className="text-xs mt-1">Haga clic en "Añadir Tarea" o inserte la plantilla interna para comenzar.</p>
+                  <td colSpan={7} className="py-14 px-4 text-center">
+                    <div className="max-w-sm mx-auto space-y-3">
+                      <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
+                        Este plan aún no tiene tareas registradas
+                      </p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">
+                        Agregue actividades manualmente o inserte la plantilla institucional definida por la Jefatura.
+                      </p>
+                      <div className="pt-1 flex items-center justify-center gap-2">
+                        <button
+                          onClick={() => { setEditingTask(null); setIsTaskEditorOpen(true); }}
+                          className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Añadir primera tarea
+                        </button>
+                        <button
+                          onClick={handleInsertTemplate}
+                          className="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                        >
+                          <Sparkles className="w-3.5 h-3.5 text-amber-500" /> Usar plantilla
+                        </button>
+                      </div>
+                    </div>
                   </td>
                 </tr>
               ) : (
                 plan.tareas.map((task, idx) => (
-                  <tr 
+                  <tr
                     key={task.id}
                     onDoubleClick={() => handleEditTask(task)}
-                    className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group cursor-pointer"
+                    className="hover:bg-blue-50/40 dark:hover:bg-blue-950/20 transition-colors group cursor-pointer"
                   >
-                    <td className="py-3 px-4 text-center font-mono text-xs text-slate-500 font-semibold">{task.no}</td>
-                    <td className="py-3 px-4 font-medium text-slate-800 dark:text-slate-200">{task.especialista || plan.especialista}</td>
-                    <td className="py-3 px-4">
-                      <span className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-medium">
-                        {task.proyecto}
+                    <td className="py-3 px-4 text-center font-mono tabular-nums text-xs text-slate-400 dark:text-slate-500 font-semibold">
+                      {task.no}
+                    </td>
+                    <td className="py-3 px-4 text-xs sm:text-sm font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                      {task.especialista || plan.especialista}
+                    </td>
+                    <td className="py-3 px-4 text-xs font-semibold text-blue-700 dark:text-blue-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
+                        <span>{task.proyecto}</span>
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-slate-700 dark:text-slate-300 max-w-xs truncate">{task.tarea}</td>
-                    <td className="py-3 px-4 text-center font-mono font-semibold text-slate-800 dark:text-slate-200">{task.dia}</td>
-                    <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400">{task.dependencia}</td>
+                    <td className="py-3 px-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 max-w-md">
+                      {task.tarea}
+                    </td>
+                    <td className="py-3 px-4 text-right font-mono tabular-nums text-xs sm:text-sm font-semibold text-slate-900 dark:text-white">
+                      {task.dia}
+                    </td>
+                    <td className="py-3 px-4 text-xs text-slate-500 dark:text-slate-400">
+                      {task.dependencia}
+                    </td>
                     <td className="py-3 px-4 text-right">
-                      <div className="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                      <div className="flex items-center justify-end gap-0.5 opacity-80 group-hover:opacity-100 transition-opacity">
                         <button
                           onClick={(e) => { e.stopPropagation(); handleEditTask(task); }}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                           title="Editar"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); handleDuplicateTask(task); }}
-                          className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-slate-100 dark:hover:bg-slate-700 rounded-md transition-colors"
+                          className="p-1.5 text-slate-500 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                           title="Duplicar"
                         >
                           <Copy className="w-3.5 h-3.5" />
@@ -762,7 +852,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
                         <button
                           onClick={(e) => { e.stopPropagation(); handleMoveTask(idx, 'up'); }}
                           disabled={idx === 0}
-                          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md disabled:opacity-25"
+                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg disabled:opacity-25 cursor-pointer disabled:cursor-default"
                           title="Subir"
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
@@ -770,14 +860,14 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
                         <button
                           onClick={(e) => { e.stopPropagation(); handleMoveTask(idx, 'down'); }}
                           disabled={idx === plan.tareas.length - 1}
-                          className="p-1.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md disabled:opacity-25"
+                          className="p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg disabled:opacity-25 cursor-pointer disabled:cursor-default"
                           title="Bajar"
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); handleDeleteTask(task.id); }}
-                          className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-md transition-colors ml-1"
+                          className="p-1.5 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-lg transition-colors ml-0.5 cursor-pointer"
                           title="Eliminar"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -790,7 +880,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
       {/* Modals */}
       <ProjectManagerModal

@@ -336,7 +336,6 @@ export default function App() {
         e.preventDefault();
         exportPlanToPdf(currentPlan);
       } else if (e.key === 'Escape') {
-        setIsSharedSettingsOpen(false);
         setIsShortcutsOpen(false);
         setIsBossPasswordModalOpen(false);
         setIsNotificationsOpen(false);
@@ -352,20 +351,22 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-slate-950">
+      <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 transition-colors">
         <AuthModal
           isOpen={true}
           isMandatory={true}
           onSuccess={handleAuthSuccess}
           initialRole={activeProfile}
           initialTab="login"
+          isDarkMode={isDarkMode}
+          onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
         />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors">
+    <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 font-sans transition-colors">
       
       <HeaderBar
         activeProfile={activeProfile}

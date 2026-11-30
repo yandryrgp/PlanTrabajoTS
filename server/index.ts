@@ -12,7 +12,7 @@ import { createServer as createViteServer } from 'vite';
 import { createServer as createHttpsServer } from 'node:https';
 import webpush from 'web-push';
 
-const PORT = Number(process.env.PORT || 3000);
+const PORT = Number(process.env.PLANTRABAJO_PORT || 3000);
 // La base de datos debe ser independiente del directorio desde el que se inicia Node.
 // Así, accesos directos, servicios e instaladores siempre abren el mismo archivo SQLite.
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -300,7 +300,7 @@ async function getTasks(planId: string, forBoss = false) {
   const rows = await db.all<any>(
     `SELECT * FROM tasks WHERE plan_id = ? ${forBoss ? 'AND visiblejefe=1' : ''} ORDER BY no ASC`, planId,
   );
-  return rows.map((r) => ({
+  return rows.map((r: any) => ({
     id: r.id, no: r.no, especialista: r.especialista, proyecto: r.proyecto,
     tarea: r.tarea, dia: r.dia, dependencia: r.dependencia || 'Ninguna',
     assignedTaskId: r.assigned_task_id || undefined,
@@ -310,7 +310,7 @@ async function getTasks(planId: string, forBoss = false) {
 
 async function getReviews(planId: string) {
   const rows = await db.all<any>('SELECT * FROM plan_reviews WHERE plan_id = ? ORDER BY date ASC', planId);
-  return rows.map((r) => ({
+  return rows.map((r: any) => ({
     id: r.id, author: r.author, date: r.date, text: r.comment,
     statusChange: r.status_change || undefined,
   }));
@@ -492,7 +492,7 @@ async function getBootstrap(req: AuthRequest) {
   const drafts = user.role === 'especialista'
     ? await db.all<any>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=0 ORDER BY updated_at DESC`, user.name)
     : [];
-  const mappedDrafts = await Promise.all(drafts.map(async (row) => ({
+  const mappedDrafts = await Promise.all(drafts.map(async (row: any) => ({
     schemaVersion: Number(row.schema_version || 1), mes: row.month, especialista: row.specialist_name,
     status: row.status, tareas: await getTasks(row.id), comments: await getReviews(row.id),
     createdAt: row.created_at, updatedAt: row.updated_at,

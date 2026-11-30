@@ -57,18 +57,19 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
 
     for (const item of fresh) {
       if (permission === 'granted' && pushStatus !== 'Dispositivo registrado para Push' && 'serviceWorker' in navigator) {
+        const notificationOptions: NotificationOptions & { renotify?: boolean; timestamp?: number } = {
+          body: item.message,
+          icon: '/pwa-icon.svg',
+          badge: '/pwa-icon.svg',
+          tag: item.id,
+          renotify: true,
+          silent: false,
+          timestamp: Date.now(),
+          requireInteraction: false,
+          data: { url: '/' },
+        };
         void navigator.serviceWorker.ready.then(registration =>
-          registration.showNotification(item.title, {
-            body: item.message,
-            icon: '/pwa-icon.svg',
-            badge: '/pwa-icon.svg',
-            tag: item.id,
-            renotify: true,
-            silent: false,
-            timestamp: Date.now(),
-            requireInteraction: false,
-            data: { url: '/' },
-          })
+          registration.showNotification(item.title, notificationOptions)
         ).catch(() => undefined);
       }
       if (soundEnabled) playAlert();
@@ -196,30 +197,57 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2 px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80">
-      <span className="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 mr-auto">
-        <Smartphone className="w-3.5 h-3.5" /> Aplicación y avisos
-      </span>
-      <button onClick={enableNotifications} disabled={permission === 'granted'} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-indigo-600 text-white disabled:opacity-60">
-        <BellRing className="w-3.5 h-3.5" /> {permission === 'granted' ? 'Avisos permitidos' : 'Activar avisos'}
-      </button>
-      <span className="text-[10px] text-slate-500" title="Estado de notificaciones Push">{pushStatus}</span>
-      <button onClick={toggleSound} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700">
-        {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
-        Sonido {soundEnabled ? 'activado' : 'desactivado'}
-      </button>
-      <button onClick={playAlert} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700" title="Escuchar el sonido de prueba">
-        <Volume2 className="w-3.5 h-3.5" /> Probar sonido
-      </button>
-      {!installed && installAvailable && (
-        <button onClick={installApp} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs bg-emerald-600 text-white">
-          <Download className="w-3.5 h-3.5" /> Instalar aplicación
+    <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-[#0D131F]/90">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
+        <span className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 mr-auto">
+          <Smartphone className="w-3.5 h-3.5 text-slate-400" />
+          <span>Avisos de escritorio</span>
+          <span className="text-slate-300 dark:text-slate-700">·</span>
+          <span className="text-[11px] text-slate-500 dark:text-slate-400" title="Estado de notificaciones Push">
+            {pushStatus}
+          </span>
+        </span>
+
+        <button
+          onClick={enableNotifications}
+          disabled={permission === 'granted'}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white disabled:bg-slate-200 disabled:text-slate-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-default"
+        >
+          <BellRing className="w-3.5 h-3.5" />
+          {permission === 'granted' ? 'Avisos permitidos' : 'Activar avisos'}
         </button>
-      )}
-      {!installed && !installAvailable && (
-        <span className="text-[10px] text-slate-400">Instalable desde el menú del navegador</span>
-      )}
-      {installed && <span className="text-[10px] text-emerald-600">Aplicación instalada</span>}
+
+        <button
+          onClick={toggleSound}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+        >
+          {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+          Sonido {soundEnabled ? 'activado' : 'desactivado'}
+        </button>
+
+        <button
+          onClick={playAlert}
+          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+          title="Escuchar el sonido de prueba"
+        >
+          <Volume2 className="w-3.5 h-3.5 text-slate-400" /> Probar
+        </button>
+
+        {!installed && installAvailable && (
+          <button
+            onClick={installApp}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" /> Instalar app
+          </button>
+        )}
+
+        {installed && (
+          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+            App instalada
+          </span>
+        )}
+      </div>
     </div>
   );
 };

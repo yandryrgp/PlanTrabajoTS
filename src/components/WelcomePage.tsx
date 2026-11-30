@@ -6,17 +6,24 @@ interface WelcomePageProps {
 }
 
 export const WelcomePage: React.FC<WelcomePageProps> = ({ onLogin }) => (
-  <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-5 py-12">
+  <main className="min-h-screen bg-[#0B0F17] text-white flex items-center justify-center px-5 py-12">
     <div className="w-full max-w-5xl">
-      <div className="flex justify-center mb-10">
-        <div className="inline-block rounded-2xl bg-white px-5 py-3 shadow-xl">
-          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-full max-w-[650px] h-auto" />
+      <div className="flex justify-center mb-8">
+        <div className="inline-flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#111827] border border-slate-800">
+          <svg viewBox="0 0 32 32" className="w-8 h-8 shrink-0" aria-hidden="true">
+            <rect width="32" height="32" rx="8" className="fill-blue-600" />
+            <rect x="7" y="9" width="12" height="3" rx="1.5" fill="#FFFFFF" />
+            <rect x="7" y="14.5" width="18" height="3" rx="1.5" fill="#FFFFFF" opacity="0.85" />
+            <rect x="7" y="20" width="9" height="3" rx="1.5" className="fill-teal-300" />
+            <circle cx="22.5" cy="21.5" r="2.5" className="fill-teal-300" />
+          </svg>
+          <span className="font-display font-bold text-lg tracking-tight text-white">PlanTrabajo</span>
         </div>
       </div>
 
       <section className="text-center max-w-3xl mx-auto mb-10">
-        <p className="text-xs uppercase tracking-[0.28em] text-emerald-400 font-semibold mb-3">Plataforma de gestión organizacional</p>
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight mb-4">Organiza, ejecuta y supervisa el trabajo</h1>
+        <p className="text-xs uppercase tracking-[0.25em] text-teal-400 font-semibold mb-3">Plataforma de gestión organizacional</p>
+        <h1 className="text-3xl sm:text-4xl font-display font-bold tracking-tight mb-4">Organiza, ejecuta y supervisa el trabajo</h1>
         <p className="text-slate-300 text-base sm:text-lg leading-relaxed">
           PlanTrabajo centraliza la planificación mensual de los especialistas y facilita a la jefatura
           el seguimiento de las actividades, la revisión de resultados y la coordinación del equipo.
@@ -24,30 +31,30 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({ onLogin }) => (
       </section>
 
       <section className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-10">
-        <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <ClipboardList className="w-7 h-7 text-emerald-400 mb-4" />
-          <h2 className="font-semibold mb-2">Planes mensuales</h2>
+        <article className="rounded-2xl border border-slate-800 bg-[#111827] p-5">
+          <ClipboardList className="w-6 h-6 text-blue-400 mb-4" />
+          <h2 className="font-display font-semibold mb-2">Planes mensuales</h2>
           <p className="text-sm text-slate-400 leading-relaxed">Crea y organiza tareas, fechas, prioridades y objetivos de cada mes.</p>
         </article>
-        <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <Send className="w-7 h-7 text-indigo-400 mb-4" />
-          <h2 className="font-semibold mb-2">Envío y revisión</h2>
+        <article className="rounded-2xl border border-slate-800 bg-[#111827] p-5">
+          <Send className="w-6 h-6 text-emerald-400 mb-4" />
+          <h2 className="font-display font-semibold mb-2">Envío y revisión</h2>
           <p className="text-sm text-slate-400 leading-relaxed">Envía los planes a la jefatura para su consulta y revisión.</p>
         </article>
-        <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <Users className="w-7 h-7 text-sky-400 mb-4" />
-          <h2 className="font-semibold mb-2">Trabajo en equipo</h2>
+        <article className="rounded-2xl border border-slate-800 bg-[#111827] p-5">
+          <Users className="w-6 h-6 text-amber-400 mb-4" />
+          <h2 className="font-display font-semibold mb-2">Trabajo en equipo</h2>
           <p className="text-sm text-slate-400 leading-relaxed">Cada especialista gestiona sus actividades y recibe tareas asignadas.</p>
         </article>
-        <article className="rounded-2xl border border-slate-800 bg-slate-900/70 p-5">
-          <ShieldCheck className="w-7 h-7 text-violet-400 mb-4" />
-          <h2 className="font-semibold mb-2">Supervisión</h2>
+        <article className="rounded-2xl border border-slate-800 bg-[#111827] p-5">
+          <ShieldCheck className="w-6 h-6 text-teal-400 mb-4" />
+          <h2 className="font-display font-semibold mb-2">Supervisión</h2>
           <p className="text-sm text-slate-400 leading-relaxed">La jefatura dispone de una vista centralizada para supervisar el avance.</p>
         </article>
       </section>
 
       <div className="text-center">
-        <button onClick={onLogin} className="inline-flex items-center justify-center gap-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-7 py-3.5 shadow-lg shadow-emerald-950/40 transition-colors">
+        <button onClick={onLogin} className="inline-flex items-center justify-center gap-3 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold px-7 py-3.5 shadow-lg shadow-blue-950/50 transition-colors">
           Iniciar sesión <ArrowRight className="w-5 h-5" />
         </button>
         <p className="mt-4 text-xs text-slate-500">Accede con tu cuenta para consultar y gestionar los planes de trabajo.</p>

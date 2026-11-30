@@ -293,10 +293,14 @@ class SQLiteService {
       throw new Error('El servidor respondió sin confirmar el registro del plan.');
     }
 
-    const sentPlan = result as SentPlan;
+    const sentPlan = result as SentPlan & { id?: string };
     this.cache.sentPlans = [
       sentPlan,
-      ...this.cache.sentPlans.filter(item => item.id !== (sentPlan as any).id),
+      ...this.cache.sentPlans.filter(item =>
+        sentPlan.id
+          ? (item as SentPlan & { id?: string }).id !== sentPlan.id
+          : item.fileName !== sentPlan.fileName
+      ),
     ];
     this.cache.drafts = this.cache.drafts.filter(
       draft => !(
