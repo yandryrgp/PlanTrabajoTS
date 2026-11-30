@@ -99,3 +99,15 @@ La respuesta contiene `token` y un objeto de usuario sin contraseña. Usa ese to
 El servidor abre `data/plantrabajo.db`, la misma ubicación utilizada por la versión anterior basada en sql.js. El formato exportado por sql.js es SQLite y puede abrirse con sqlite3. El backend nuevo conserva las tablas principales de planes, tareas, revisiones y usuarios.
 
 El comando anterior `npx tsx server.ts` sigue funcionando como punto de entrada compatible y ahora carga `server/index.ts`.
+
+
+## Actualización automática entre equipos
+
+La interfaz consulta `GET /api/bootstrap` cada **5 segundos** mientras la pestaña está visible y hay una sesión autenticada. Si el navegador vuelve a primer plano, realiza una consulta inmediata. No se recarga la página.
+
+Cuando la respuesta del servidor contiene cambios, el servicio actualiza su caché y notifica a los componentes React:
+- Jefatura recibe nuevos planes remitidos, revisiones, orientaciones y tareas asignadas.
+- Especialistas reciben orientaciones, tareas asignadas y cambios de estado/comentarios de sus planes.
+- Los cambios se muestran sin perder la pestaña o los filtros actuales.
+
+Las consultas se pausan mientras la pestaña está oculta, no se solapan entre sí y se posponen mientras hay una escritura pendiente para evitar pisar cambios locales.
