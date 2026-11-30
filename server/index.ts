@@ -40,7 +40,8 @@ async function withTransaction<T>(operation: () => Promise<T>): Promise<T> {
   transactionTail = new Promise<void>((resolve) => { release = resolve; });
   await previous;
   try {
-    return await withTransaction(async () => {
+    await db.run('BEGIN IMMEDIATE');
+    try {
       const result = await operation();
       await db.run('COMMIT');
       return result;
@@ -332,7 +333,7 @@ async function submitPlan(req: AuthRequest, res: Response) {
   const id = `sent_${randomUUID()}`;
   const fileName = `${slug(user.name)}_${slug(month)}_v${version}.json`;
 
-  return await withTransaction(async () => {
+  await withTransaction(async () => {
     await db.run(
       `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
        VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
@@ -532,12 +533,11 @@ async function startServer() {
         `rev_${randomUUID()}`, row.id, req.auth!.name, timestamp, String(commentText).trim(), status,
       );
     }
-    await db.run(
-      'INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user) VALUES (?,?,?,?,0,\'plan_reviewed\',\'especialista\',?)',
-      `notif_${randomUUID()}`, `Plan ${row.month}: ${status}`,
-      `${req.auth!.name} ha evaluado su plan como "${status}".`, timestamp, row.specialist_name,
-    );
-    return res.json({ ok: true });
+    await createNotification({
+      title: `Plan ${row.month}: ${status}`,
+      message: `${req.auth!.name} ha evaluado su plan como "${status}".`,
+      type: 'plan_reviewed', targetRole: 'especialista', targetUser: row.specialist_name, date: timestamp,
+    });    return res.json({ ok: true });
   });
 
   app.post('/api/plan/delete-month', allowRoles('jefe'), async (req, res) => {
@@ -545,7 +545,7 @@ async function startServer() {
     const month = String(req.body?.mes || '');
     if (!specialist || !month) return res.status(400).json({ error: 'Especialista y mes son obligatorios.' });
     const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1', specialist, month);
-    return await withTransaction(async () => {
+    await withTransaction(async () => {
       for (const item of targets) {
         await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
