@@ -153,6 +153,7 @@ async function initializeDatabase() {
   }
   await db.exec("UPDATE users SET username=lower(email) WHERE username IS NULL OR username=''");
   await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)');
+  await db.run("UPDATE users SET title='Director' WHERE role='jefe' AND (title IS NULL OR trim(title)='' OR lower(title)='jefe de operaciones')");
 
   // Remove legacy demo accounts and their personal data from existing databases.
   await withTransaction(async () => {
