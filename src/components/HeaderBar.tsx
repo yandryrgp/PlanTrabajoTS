@@ -40,8 +40,8 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         
         {/* Brand / Logo */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="rounded-lg bg-white px-2 py-1 shrink-0">
-            <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-36 sm:w-44 h-auto max-h-10 object-contain object-left" />
+          <div className="flex shrink-0 items-center justify-center rounded-lg bg-white px-2 py-1 overflow-visible">
+            <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="block w-36 sm:w-44 h-auto max-h-none max-w-none object-contain" />
           </div>
         </div>
 
