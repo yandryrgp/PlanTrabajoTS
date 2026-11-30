@@ -115,7 +115,7 @@ class SQLiteService {
       const nextCache: BootstrapPayload = {
         dbPath: data.dbPath || 'data/plantrabajo.db',
         users: data.users || [],
-        projects: data.projects?.length ? data.projects : DEFAULT_PROJECTS,
+        projects: Array.isArray(data.projects) ? data.projects : DEFAULT_PROJECTS,
         directives: data.directives || [],
         assignedTasks: data.assignedTasks || [],
         templateTasks: data.templateTasks?.length ? data.templateTasks : DEFAULT_TEMPLATE,
@@ -417,7 +417,7 @@ class SQLiteService {
   // --- PROJECTS ---
 
   getProjects(): ProjectCatalogItem[] {
-    return this.cache.projects.length ? this.cache.projects : DEFAULT_PROJECTS;
+    return this.cache.projects;
   }
 
   saveProjects(projects: ProjectCatalogItem[]): Promise<void> {
