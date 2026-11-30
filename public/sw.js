@@ -43,6 +43,21 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+
+self.addEventListener('push', (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; }
+  catch { payload = { body: event.data?.text() || 'Tienes una nueva notificación.' }; }
+  event.waitUntil(self.registration.showNotification(payload.title || 'PlanTrabajo', {
+    body: payload.body || 'Tienes una nueva notificación.',
+    icon: payload.icon || '/pwa-icon.svg',
+    badge: payload.badge || '/pwa-icon.svg',
+    tag: payload.tag || undefined,
+    renotify: true,
+    data: { url: payload.url || '/' },
+  }));
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const target = event.notification.data?.url || '/';
