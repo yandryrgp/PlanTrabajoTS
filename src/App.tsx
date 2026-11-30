@@ -186,28 +186,34 @@ export default function App() {
   };
 
   const handleAuthSuccess = async (user: UserAccount) => {
-    await sqliteService.syncFromServer();
-    setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
-    setProjects(SharedStorage.getProjects());
-    setCurrentUser(user);
-    setIsAuthModalOpen(false);
-    setNotifications(SharedStorage.getNotificationsForUser(user));
+    try {
+      // Wait for any bootstrap started by the previous session, then fetch
+      // the snapshot using the newly authenticated user's token.
+      await sqliteService.refreshForCurrentUser();
 
-    if (user.role === 'jefe') {
-      setIsBossUnlocked(true);
-      setActiveProfile('jefe');
-    } else {
-      setIsBossUnlocked(false);
-      setActiveProfile('especialista');
-      // Sincronizar el plan actual con el especialista que acaba de iniciar sesión
-      if (currentPlan.especialista !== user.name) {
-        const updated: PlanTrabajo = {
-          ...currentPlan,
-          especialista: user.name,
-          tareas: currentPlan.tareas.map(t => ({ ...t, especialista: user.name }))
-        };
-        handleUpdatePlan(updated);
+      // Never carry the previous specialist's in-memory plan into this session.
+      setHasUnsavedPlanChanges(false);
+      setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
+      setProjects(SharedStorage.getProjects());
+      setNotifications(SharedStorage.getNotificationsForUser(user));
+      setCurrentUser(user);
+      setIsAuthModalOpen(false);
+
+      if (user.role === 'jefe') {
+        setIsBossUnlocked(true);
+        setActiveProfile('jefe');
+      } else {
+        setIsBossUnlocked(false);
+        setActiveProfile('especialista');
       }
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Error desconocido.';
+      AuthService.logout();
+      setCurrentUser(null);
+      setHasUnsavedPlanChanges(false);
+      setIsBossUnlocked(false);
+      setIsAuthModalOpen(true);
+      window.alert(`No se pudieron cargar los datos de esta cuenta. ${detail}`);
     }
   };
 
