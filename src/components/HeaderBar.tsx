@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Briefcase, ShieldCheck, Folder, Command, Sun, Moon, 
-  Bell, Lock, Unlock, LogOut, User as UserIcon, LogIn 
+  Bell, Lock, Unlock, LogOut, User as UserIcon, LogIn, Database 
 } from 'lucide-react';
 import { UserAccount } from '../types';
 
@@ -137,14 +137,14 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             )}
           </button>
 
-          {/* Shared folder indicator */}
+          {/* SQLite Database indicator */}
           <button
             onClick={onOpenSharedSettings}
-            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 transition-colors max-w-[160px] truncate"
-            title={`Carpeta compartida: ${sharedFolderPath}`}
+            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 transition-colors"
+            title="Base de datos SQLite: plantrabajo.db (Haga clic para ver tablas y descargar .db)"
           >
-            <Folder className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span className="truncate font-mono text-[11px]">{sharedFolderPath}</span>
+            <Database className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+            <span className="font-mono text-[11px]">plantrabajo.db</span>
           </button>
 
           {/* Shortcuts Help */}

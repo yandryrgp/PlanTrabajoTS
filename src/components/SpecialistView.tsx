@@ -336,11 +336,11 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       onUpdatePlan({ ...plan, status: 'Enviado' });
       setSendStatusMsg({ 
         type: 'success', 
-        text: `¡Plan v${sent.version} enviado con éxito a la carpeta compartida (${sharedFolderPath})! El Jefe ha sido notificado.` 
+        text: `¡Plan v${sent.version} remitido con éxito a la Jefatura (guardado en SQLite plantrabajo.db)! Ahora el Jefe puede visualizarlo y auditarlo.` 
       });
       setTimeout(() => setSendStatusMsg(null), 4000);
     } catch (err) {
-      setSendStatusMsg({ type: 'error', text: 'Error al enviar el plan a la carpeta compartida.' });
+      setSendStatusMsg({ type: 'error', text: 'Error al enviar el plan a la base de datos SQLite.' });
       setTimeout(() => setSendStatusMsg(null), 4000);
     }
   };

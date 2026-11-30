@@ -197,9 +197,11 @@ export const BossView: React.FC<BossViewProps> = ({
               <span className="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 text-xs font-semibold border border-violet-500/30">
                 Módulo Oficial de Jefatura y Supervisión
               </span>
-              <span className="text-xs font-mono text-slate-400">Carpeta: {sharedFolderPath}</span>
+              <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded">
+                SQLite: plantrabajo.db (Planes Remitidos)
+              </span>
               {currentUser && (
-                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-violet-500/20 text-violet-300 border border-violet-500/30">
                   Supervisor: {currentUser.name}
                 </span>
               )}
@@ -372,14 +374,24 @@ export const BossView: React.FC<BossViewProps> = ({
             
             {/* Left: Plans Grouped List */}
             <div className="lg:col-span-1 space-y-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-1">
-                Planes Recibidos ({filteredLatestPlans.length})
-              </h3>
+              <div className="flex items-center justify-between px-1">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  Planes Remitidos ({filteredLatestPlans.length})
+                </h3>
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                  SQLite (is_sent = 1)
+                </span>
+              </div>
 
               <div className="space-y-3 max-h-[680px] overflow-y-auto pr-1">
                 {filteredLatestPlans.length === 0 ? (
-                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 text-slate-400">
-                    <p className="font-medium text-xs">No se encontraron planes con los filtros aplicados.</p>
+                  <div className="bg-white dark:bg-slate-900 rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 text-slate-400 space-y-1.5">
+                    <p className="font-semibold text-xs text-slate-600 dark:text-slate-300">
+                      No hay planes remitidos disponibles.
+                    </p>
+                    <p className="text-[11px] leading-relaxed">
+                      Los borradores en edición permanecen privados para cada especialista en SQLite y <strong>solo se vuelven visibles para la Jefatura</strong> cuando el especialista pulsa "Enviar al Jefe".
+                    </p>
                   </div>
                 ) : (
                   filteredLatestPlans.map(sp => {

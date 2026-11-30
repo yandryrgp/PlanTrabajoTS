@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { HeaderBar } from './components/HeaderBar';
 import { SpecialistView } from './components/SpecialistView';
 import { BossView } from './components/BossView';
-import { SharedFolderSettingsModal } from './components/SharedFolderSettingsModal';
+import { SqliteDatabaseModal } from './components/SqliteDatabaseModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { BossPasswordModal } from './components/BossPasswordModal';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -229,10 +229,9 @@ export default function App() {
         currentUser={currentUser}
       />
 
-      <SharedFolderSettingsModal
+      <SqliteDatabaseModal
         isOpen={isSharedSettingsOpen}
         onClose={() => setIsSharedSettingsOpen(false)}
-        onPathUpdated={setSharedFolderPath}
       />
 
       <KeyboardShortcutsModal
