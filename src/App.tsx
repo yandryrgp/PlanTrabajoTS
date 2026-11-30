@@ -70,7 +70,7 @@ export default function App() {
 
   // Background polling: refresh shared server data without reloading the page.
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.mustChangePassword) return;
 
     let requestInProgress = false;
     const sync = async () => {
@@ -101,7 +101,7 @@ export default function App() {
   // cache as well; otherwise the UI keeps showing the stale initial plan even
   // though SQLite returned the saved draft successfully.
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser || currentUser.mustChangePassword) return;
 
     let active = true;
     const hydrateSpecialistPlan = () => {
