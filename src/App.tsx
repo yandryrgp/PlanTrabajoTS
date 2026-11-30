@@ -14,13 +14,15 @@ import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from '.
 import { exportPlanToPdf } from './utils/pdfExporter';
 import { BrowserNotificationControls } from './components/BrowserNotificationControls';
 import { apiFetch } from './services/apiClient';
+import { WelcomePage } from './components/WelcomePage';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     return AuthService.getCurrentUser();
   });
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => !AuthService.getCurrentUser());
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [registrationStatus, setRegistrationStatus] = useState<'checking' | 'empty' | 'has-users'>('checking');
   const [isPasswordChangeRequired, setIsPasswordChangeRequired] = useState(() => Boolean(AuthService.getCurrentUser()?.mustChangePassword));
 
   const [activeProfile, setActiveProfile] = useState<'especialista' | 'jefe'>(() => {
@@ -68,6 +70,31 @@ export default function App() {
     window.addEventListener('plantrabajo:auth-expired', handleExpiredSession);
     return () => window.removeEventListener('plantrabajo:auth-expired', handleExpiredSession);
   }, []);
+
+  useEffect(() => {
+    if (currentUser) {
+      setRegistrationStatus('has-users');
+      return;
+    }
+    let active = true;
+    fetch('/api/auth/status')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('No se pudo consultar el estado del sistema.');
+        return response.json();
+      })
+      .then((status) => {
+        if (!active) return;
+        const hasUsers = Number(status.userCount || 0) > 0;
+        setRegistrationStatus(hasUsers ? 'has-users' : 'empty');
+        setIsAuthModalOpen(hasUsers);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRegistrationStatus('has-users');
+        setIsAuthModalOpen(true);
+      });
+    return () => { active = false; };
+  }, [currentUser?.id]);
 
   // Sync dark mode class on html/root
   useEffect(() => {
@@ -213,6 +240,7 @@ export default function App() {
       // the snapshot using the newly authenticated user's token.
       await sqliteService.refreshForCurrentUser();
 
+      setRegistrationStatus('has-users');
       setHasUnsavedPlanChanges(false);
       setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
       setProjects(SharedStorage.getProjects());
@@ -324,13 +352,24 @@ export default function App() {
   const unreadCount = notifications.filter(n => !n.read).length;
 
   if (!currentUser) {
+    if (registrationStatus === 'checking') {
+      return (
+        <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo" className="w-[min(78vw,520px)] h-auto" />
+        </div>
+      );
+    }
+    if (registrationStatus === 'empty' && !isAuthModalOpen) {
+      return <WelcomePage onCreateAccount={() => setIsAuthModalOpen(true)} />;
+    }
     return (
       <div className="min-h-screen bg-slate-950">
         <AuthModal
           isOpen={true}
+          onClose={() => setIsAuthModalOpen(false)}
           onSuccess={handleAuthSuccess}
           initialRole={activeProfile}
-          isMandatory={true}
+          initialTab={registrationStatus === 'empty' ? 'register' : 'login'}
         />
       </div>
     );
