@@ -226,7 +226,7 @@ export default function App() {
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
       />
 
-      {currentUser && <BrowserNotificationControls notifications={notifications} />}
+      {currentUser && <BrowserNotificationControls notifications={notifications} currentUser={currentUser} />}
 
       <main className="pb-16">
         {activeProfile === 'especialista' ? (
