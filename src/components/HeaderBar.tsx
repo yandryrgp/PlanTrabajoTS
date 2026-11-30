@@ -40,18 +40,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         
         {/* Brand / Logo */}
         <div className="flex items-center gap-3 shrink-0">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-600 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/30">
-            <Briefcase className="w-4 h-4 text-white" />
-          </div>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <h1 className="text-sm font-bold tracking-tight text-white">PlanTrabajo</h1>
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                v1.0.2
-              </span>
-            </div>
-            <p className="text-[11px] text-slate-400 hidden lg:block">Gestión & Supervisión de Planes</p>
-          </div>
+          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-44 sm:w-52 h-auto max-h-12 object-contain object-left" />
         </div>
 
         {/* Profile Switcher Tabs (Only show Perfil Jefe if user is Jefe) */}
