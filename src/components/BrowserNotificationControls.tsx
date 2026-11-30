@@ -27,7 +27,11 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
   const audioContext = useRef<AudioContext | null>(null);
 
   useEffect(() => {
-    const onInstall = () => setInstallAvailable(true);
+    const onInstall = (event: Event) => {
+      event.preventDefault();
+      window.deferredPwaInstallPrompt = event as Window['deferredPwaInstallPrompt'];
+      setInstallAvailable(true);
+    };
     const onInstalled = () => { setInstalled(true); setInstallAvailable(false); };
     window.addEventListener('beforeinstallprompt', onInstall);
     window.addEventListener('appinstalled', onInstalled);
