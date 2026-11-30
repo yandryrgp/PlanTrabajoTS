@@ -323,6 +323,19 @@ export default function App() {
 
   const unreadCount = notifications.filter(n => !n.read).length;
 
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen bg-slate-950">
+        <AuthModal
+          isOpen={true}
+          onSuccess={handleAuthSuccess}
+          initialRole={activeProfile}
+          isMandatory={true}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-sans transition-colors">
       
