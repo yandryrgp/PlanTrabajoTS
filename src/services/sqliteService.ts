@@ -602,7 +602,7 @@ class SQLiteService {
       totalPlans,
       sentPlans,
       totalTasks,
-      totalUsers: this.cache.users.length || 3,
+      totalUsers: this.cache.users.length,
       dbSizeBytes: JSON.stringify(this.cache).length,
     };
   }
@@ -611,38 +611,10 @@ class SQLiteService {
     return {
       schemaVersion: 1,
       mes: month,
-      especialista: specialistName || 'Ing. Carlos Mendoza',
+      especialista: specialistName || '',
       status: undefined,
       comments: [],
-      tareas: [
-        {
-          id: 't1',
-          no: 1,
-          especialista: specialistName || 'Ing. Carlos Mendoza',
-          proyecto: 'Desarrollo de Software',
-          tarea: 'Revisión de arquitectura y módulos principales',
-          dia: '3',
-          dependencia: 'Ninguna',
-        },
-        {
-          id: 't2',
-          no: 2,
-          especialista: specialistName || 'Ing. Carlos Mendoza',
-          proyecto: 'Optimización de Procesos',
-          tarea: 'Evaluación de tiempos de respuesta en base de datos',
-          dia: '2 1/2',
-          dependencia: 'Tarea 1',
-        },
-        {
-          id: 't3',
-          no: 3,
-          especialista: specialistName || 'Ing. Carlos Mendoza',
-          proyecto: 'Tareas Internas',
-          tarea: 'Consejo técnico mensual',
-          dia: '1/2',
-          dependencia: 'Ninguna',
-        },
-      ],
+      tareas: [],
     };
   }
 }
