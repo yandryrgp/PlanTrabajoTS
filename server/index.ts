@@ -239,6 +239,9 @@ async function submitPlan(req: AuthRequest, res: Response) {
       id, user.name, month, Number(plan.schemaVersion || 1), version, timestamp, timestamp, timestamp,
     );
     await insertTasks(id, user.name, plan.tareas);
+    const draftId = `draft_${user.id}_${slug(month)}`;
+    await db.run('DELETE FROM tasks WHERE plan_id=?', draftId);
+    await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=0', draftId);
     await db.run('COMMIT');
   } catch (error) {
     await db.run('ROLLBACK');
