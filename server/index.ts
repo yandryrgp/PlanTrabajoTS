@@ -1034,7 +1034,10 @@ async function startServer() {
     const vite = await createViteServer({ server: { middlewareMode: true, hmr: false }, appType: 'spa' });
     app.use(vite.middlewares);
   } else {
-    const dist = path.resolve(process.cwd(), 'dist');
+    const exeDir = path.dirname(process.execPath);
+    const candidateDist = path.resolve(process.cwd(), 'dist');
+    const exeDist = path.resolve(exeDir, 'dist');
+    const dist = fs.existsSync(path.join(exeDist, 'index.html')) ? exeDist : candidateDist;
     app.use(express.static(dist));
     app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
   }
