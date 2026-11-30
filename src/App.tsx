@@ -13,6 +13,7 @@ import { sqliteService } from './services/sqliteService';
 import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from './types';
 import { exportPlanToPdf } from './utils/pdfExporter';
 import { BrowserNotificationControls } from './components/BrowserNotificationControls';
+import { apiFetch } from './services/apiClient';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
@@ -169,7 +170,20 @@ export default function App() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    try {
+      if ('serviceWorker' in navigator && 'PushManager' in window) {
+        const registration = await navigator.serviceWorker.ready;
+        const subscription = await registration.pushManager.getSubscription();
+        if (subscription) {
+          await apiFetch('/api/push/subscribe', {
+            method: 'DELETE',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ endpoint: subscription.endpoint }),
+          });
+        }
+      }
+    } catch { /* logout must continue even if push cleanup fails */ }
     AuthService.logout();
     setCurrentUser(null);
     setIsBossUnlocked(false);
