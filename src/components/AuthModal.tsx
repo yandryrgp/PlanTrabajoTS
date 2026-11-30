@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { 
-  User, Lock, Mail, ShieldCheck, Briefcase, Eye, EyeOff, 
+  User, Lock, ShieldCheck, Briefcase, Eye, EyeOff, 
   ArrowRight, Check, AlertCircle, Sparkles, Building2 
 } from 'lucide-react';
 import { UserAccount, UserRole } from '../types';
@@ -184,7 +184,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <form onSubmit={handleLoginSubmit} className="space-y-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                  <Mail className="w-3.5 h-3.5 text-indigo-500" /> Nombre de Usuario o nombre completo
+                  <User className="w-3.5 h-3.5 text-indigo-500" /> Nombre de Usuario o nombre completo
                 </label>
                 <input
                   type="text"
@@ -252,7 +252,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-indigo-500" /> Nombre de Usuario
+                    <User className="w-3.5 h-3.5 text-indigo-500" /> Nombre de Usuario
                   </label>
                   <input
                     type="text"
