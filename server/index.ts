@@ -86,7 +86,7 @@ const slug = (value: string) => value.replace(/[^a-zA-Z0-9-_]/g, '_');
 const publicUser = (u: any) => ({
   id: u.id, name: u.name, email: u.email, role: u.role,
   title: u.title || undefined, department: u.department || undefined,
-  createdAt: u.created_at,
+  createdAt: u.created_at, mustChangePassword: Number(u.must_change_password) === 1,
 });
 
 async function initializeDatabase() {
@@ -97,7 +97,7 @@ async function initializeDatabase() {
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
       password TEXT NOT NULL, role TEXT NOT NULL, title TEXT, department TEXT,
-      created_at TEXT NOT NULL
+      created_at TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS plans (
       id TEXT PRIMARY KEY, specialist_name TEXT NOT NULL, month TEXT NOT NULL,
@@ -144,6 +144,23 @@ async function initializeDatabase() {
     );
   `);
 
+  const userColumns = await db.all<any>('PRAGMA table_info(users)');
+  if (!userColumns.some((column: any) => column.name === 'must_change_password')) {
+    await db.exec('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0');
+  }
+
+  // Remove legacy demo accounts and their personal data from existing databases.
+  await withTransaction(async () => {
+    const demoNames = ['Ing. Carlos Mendoza', 'Lic. Ana Pérez', 'Ing. Roberto Gómez'];
+    const demoEmails = ['carlos@empresa.cu', 'ana@empresa.cu', 'jefe@empresa.cu'];
+    const names = demoNames.map(() => '?').join(',');
+    const emails = demoEmails.map(() => '?').join(',');
+    await db.run(`DELETE FROM plans WHERE specialist_name IN (${names})`, ...demoNames);
+    await db.run(`DELETE FROM assigned_tasks WHERE target_specialist IN (${names})`, ...demoNames);
+    await db.run(`DELETE FROM notifications WHERE target_user IN (${names},${emails})`, ...demoNames, ...demoEmails);
+    await db.run(`DELETE FROM users WHERE id IN ('u_carlos','u_ana','u_jefe') OR lower(email) IN (${emails})`, ...demoEmails);
+  });
+
   const taskColumns = await db.all<any>(`PRAGMA table_info(tasks)`);
   if (!taskColumns.some((column: any) => column.name === 'visiblejefe')) {
     await db.exec('ALTER TABLE tasks ADD COLUMN visiblejefe INTEGER NOT NULL DEFAULT 0 CHECK (visiblejefe IN (0,1))');
@@ -161,26 +178,11 @@ async function initializeDatabase() {
       ON tasks(plan_id, assigned_task_id) WHERE assigned_task_id IS NOT NULL;
   `);
 
-  const usersCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users');
-  if (!usersCount?.count) {
-    const seed = [
-      ['u_carlos', 'Ing. Carlos Mendoza', 'carlos@empresa.cu', '1234', 'especialista', 'Especialista Principal en Desarrollo', 'Departamento de Tecnología e Innovación'],
-      ['u_ana', 'Lic. Ana Pérez', 'ana@empresa.cu', '1234', 'especialista', 'Especialista en Gestión de Procesos', 'Departamento de Calidad y Procesos'],
-      ['u_jefe', 'Ing. Roberto Gómez', 'jefe@empresa.cu', 'jefe', 'jefe', 'Jefe de Operaciones y Planificación', 'Dirección General de Operaciones'],
-    ];
-    for (const [id, name, email, password, role, title, department] of seed) {
-      await db.run(
-        'INSERT INTO users (id,name,email,password,role,title,department,created_at) VALUES (?,?,?,?,?,?,?,?)',
-        id, name, email, bcrypt.hashSync(password, 12), role, title, department, now(),
-      );
-    }
-  } else {
-    // Migrate existing sql.js database passwords from plain text to bcrypt hashes.
-    const users = await db.all<any>('SELECT id,password FROM users');
-    for (const user of users) {
-      if (!/^\$2[aby]\$/.test(user.password || '')) {
-        await db.run('UPDATE users SET password = ? WHERE id = ?', bcrypt.hashSync(String(user.password || ''), 12), user.id);
-      }
+  // Migrate legacy plain-text passwords to bcrypt hashes.
+  const users = await db.all<any>('SELECT id,password FROM users');
+  for (const user of users) {
+    if (!/^\\$2[aby]\\$/.test(user.password || '')) {
+      await db.run('UPDATE users SET password = ? WHERE id = ?', bcrypt.hashSync(String(user.password || ''), 12), user.id);
     }
   }
 
@@ -511,35 +513,67 @@ async function startServer() {
     }
     const payload: AuthPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
     const token = jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL });
-    return res.json({ token, user: publicUser(user) });
+    return res.json({ token, user: publicUser(user), mustChangePassword: Number(user.must_change_password) === 1 });
   });
 
   app.post('/api/auth/register', async (req, res) => {
     const { name, email, password, title, department } = req.body || {};
     const cleanName = String(name || '').trim();
     const cleanEmail = String(email || '').trim().toLowerCase();
-    const cleanPassword = String(password || '');
-    if (!cleanName || !cleanEmail || cleanPassword.length < 8) {
-      return res.status(400).json({ error: 'Nombre y correo son obligatorios; la contraseña debe tener al menos 8 caracteres.' });
+    const requestedRole = String(req.body?.role || 'especialista');
+    if (!cleanName || !cleanEmail || !['jefe', 'especialista'].includes(requestedRole)) {
+      return res.status(400).json({ error: 'Nombre, correo y perfil válido son obligatorios.' });
     }
     if (await db.get('SELECT id FROM users WHERE lower(email)=?', cleanEmail)) {
       return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
     }
+    const role = requestedRole as Role;
+    let cleanPassword = String(password || '');
+    let mustChangePassword = 0;
+    if (role === 'jefe') {
+      const existingBoss = await db.get("SELECT id FROM users WHERE role='jefe' LIMIT 1");
+      if (existingBoss) return res.status(403).json({ error: 'Solo un Jefe autenticado puede crear nuevas cuentas de Jefatura.' });
+      cleanPassword = 'jefe';
+      mustChangePassword = 1;
+    } else if (cleanPassword.length < 8) {
+      return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+    }
     const user = {
-      id: `u_${randomUUID()}`, name: cleanName, email: cleanEmail,
-      role: 'especialista' as const, title: String(title || 'Especialista'),
-      department: String(department || ''), created_at: now(),
+      id: `u_${randomUUID()}`, name: cleanName, email: cleanEmail, role,
+      title: String(title || (role === 'jefe' ? 'Jefe de Operaciones' : 'Especialista')),
+      department: String(department || ''), created_at: now(), must_change_password: mustChangePassword,
     };
     await db.run(
-      'INSERT INTO users (id,name,email,password,role,title,department,created_at) VALUES (?,?,?,?,?,?,?,?)',
+      'INSERT INTO users (id,name,email,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?)',
       user.id, user.name, user.email, bcrypt.hashSync(cleanPassword, 12),
-      user.role, user.title, user.department, user.created_at,
+      user.role, user.title, user.department, user.created_at, mustChangePassword,
     );
     const payload: AuthPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
-    return res.status(201).json({ token: jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL }), user: publicUser(user) });
+    return res.status(201).json({ token: jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL }), user: publicUser(user), mustChangePassword: mustChangePassword === 1 });
   });
 
   app.use('/api', authenticate);
+
+  app.post('/api/auth/change-password', async (req: AuthRequest, res) => {
+    const password = String(req.body?.password || '');
+    if (password.length < 8) return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
+    await db.run('UPDATE users SET password=?,must_change_password=0 WHERE id=?', bcrypt.hashSync(password, 12), req.auth!.id);
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/users', allowRoles('jefe'), async (req: AuthRequest, res) => {
+    const name = String(req.body?.name || '').trim();
+    const email = String(req.body?.email || '').trim().toLowerCase();
+    const role = String(req.body?.role || 'especialista');
+    if (!name || !email || !['jefe', 'especialista'].includes(role)) return res.status(400).json({ error: 'Datos de usuario inválidos.' });
+    if (await db.get('SELECT id FROM users WHERE lower(email)=?', email)) return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
+    const mustChangePassword = role === 'jefe' ? 1 : 0;
+    const password = role === 'jefe' ? 'jefe' : String(req.body?.password || '');
+    if (role !== 'jefe' && password.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+    const user = { id: `u_${randomUUID()}`, name, email, role, title: String(req.body?.title || ''), department: String(req.body?.department || ''), created_at: now(), must_change_password: mustChangePassword };
+    await db.run('INSERT INTO users (id,name,email,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?)', user.id, name, email, bcrypt.hashSync(password, 12), role, user.title, user.department, user.created_at, mustChangePassword);
+    return res.status(201).json({ ok: true, user: publicUser(user) });
+  });
 
   app.get('/api/push/config', (_req, res) => {
     return res.json({ enabled: PUSH_ENABLED, publicKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : null });
