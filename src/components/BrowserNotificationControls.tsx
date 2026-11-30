@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { BellRing, Download, Volume2, VolumeX, Smartphone } from 'lucide-react';
-import { AppNotification } from '../types';
+import { AppNotification, UserAccount } from '../types';
+import { apiFetch } from '../services/apiClient';
 
 interface Props {
   notifications: AppNotification[];
+  currentUser: UserAccount;
 }
 
 const SOUND_KEY = 'plantrabajo_notification_sound';
@@ -14,7 +16,7 @@ declare global {
   }
 }
 
-export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) => {
+export const BrowserNotificationControls: React.FC<Props> = ({ notifications, currentUser }) => {
   const [permission, setPermission] = useState<NotificationPermission>(
     typeof Notification === 'undefined' ? 'denied' : Notification.permission
   );
@@ -25,6 +27,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
   );
   const seenIds = useRef<Set<string> | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
+  const [pushStatus, setPushStatus] = useState('Push sin configurar');
 
   useEffect(() => {
     const onInstall = (event: Event) => {
@@ -72,6 +75,53 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
     }
   }, [notifications, permission, soundEnabled]);
 
+
+  const registerPushSubscription = async () => {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      setPushStatus('Push no compatible con este navegador');
+      return;
+    }
+    const configResponse = await apiFetch('/api/push/config');
+    const config = await configResponse.json();
+    if (!config.enabled || !config.publicKey) {
+      setPushStatus('Faltan claves VAPID en el servidor');
+      return;
+    }
+    const registration = await navigator.serviceWorker.ready;
+    let subscription = await registration.pushManager.getSubscription();
+    if (!subscription) {
+      subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+      });
+    }
+    const response = await apiFetch('/api/push/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ subscription: subscription.toJSON() }),
+    });
+    if (!response.ok) {
+      const detail = await response.json().catch(() => ({}));
+      throw new Error(detail.error || 'No se pudo registrar el dispositivo.');
+    }
+    setPushStatus('Dispositivo registrado para Push');
+  };
+
+  const urlBase64ToUint8Array = (value: string) => {
+    const padding = '='.repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+  };
+
+  useEffect(() => {
+    if (permission !== 'granted') return;
+    void apiFetch('/api/push/config')
+      .then(response => response.json())
+      .then(config => config.enabled ? registerPushSubscription() : setPushStatus('Faltan claves VAPID en el servidor'))
+      .catch(() => setPushStatus('No se pudo comprobar Push'));
+  }, [currentUser.id]);
+
   // Three-note notification chime with a soft harmonic layer.
   const playAlert = () => {
     try {
@@ -118,12 +168,13 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
     setPermission(result);
     if (result === 'granted') {
       try {
+        await registerPushSubscription();
         const registration = await navigator.serviceWorker.ready;
         await registration.showNotification('PlanTrabajo activado', {
           body: 'Recibirás avisos cuando lleguen nuevas notificaciones.',
           icon: '/pwa-icon.svg',
         });
-      } catch { /* service worker not ready */ }
+      } catch (error) { setPushStatus(error instanceof Error ? error.message : 'Error al registrar Push'); }
     }
     if (soundEnabled) playAlert();
   };
@@ -152,6 +203,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
       <button onClick={enableNotifications} disabled={permission === 'granted'} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium bg-indigo-600 text-white disabled:opacity-60">
         <BellRing className="w-3.5 h-3.5" /> {permission === 'granted' ? 'Avisos permitidos' : 'Activar avisos'}
       </button>
+      <span className="text-[10px] text-slate-500" title="Estado de notificaciones Push">{pushStatus}</span>
       <button onClick={toggleSound} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700">
         {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
         Sonido {soundEnabled ? 'activado' : 'desactivado'}
