@@ -301,6 +301,7 @@ export default function App() {
         {activeProfile === 'especialista' ? (
           <SpecialistView
             plan={currentPlan}
+            hasUnsavedChanges={hasUnsavedPlanChanges}
             onUpdatePlan={handleUpdatePlan}
             projects={projects}
             onUpdateProjects={handleUpdateProjects}
