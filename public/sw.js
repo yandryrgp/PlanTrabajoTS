@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'plantrabajo-';
-const CACHE_NAME = 'plantrabajo-shell-v2';
+const CACHE_NAME = 'plantrabajo-shell-v3';
 const APP_SHELL = ['/', '/manifest.webmanifest', '/pwa-icon.svg'];
 
 self.addEventListener('install', (event) => {
