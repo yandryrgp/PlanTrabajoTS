@@ -515,6 +515,10 @@ async function startServer() {
   app.use('/api', serializeApiRequests);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, database: path.basename(DB_PATH) }));
+  app.get('/api/auth/status', async (_req, res) => {
+    const row = await db.get<any>('SELECT COUNT(*) AS count FROM users');
+    return res.json({ userCount: Number(row?.count || 0) });
+  });
 
   app.post('/api/auth/login', async (req, res) => {
     const identifier = String(req.body?.identifier || '').trim().toLowerCase();
