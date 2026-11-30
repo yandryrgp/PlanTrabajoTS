@@ -140,6 +140,12 @@ async function initializeDatabase() {
     );
   `);
 
+  const taskColumns = await db.all<any>(`PRAGMA table_info(tasks)`);
+  if (!taskColumns.some((column: any) => column.name === 'visiblejefe')) {
+    await db.exec('ALTER TABLE tasks ADD COLUMN visiblejefe INTEGER NOT NULL DEFAULT 0 CHECK (visiblejefe IN (0,1))');
+  }
+  await db.exec(`UPDATE tasks SET visiblejefe = CASE WHEN EXISTS (SELECT 1 FROM plans WHERE plans.id=tasks.plan_id AND plans.is_sent_to_boss=1) THEN 1 ELSE 0 END`);
+
   const usersCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users');
   if (!usersCount?.count) {
     const seed = [
@@ -258,12 +264,15 @@ async function createNotification(input: {
   return id;
 }
 
-async function getTasks(planId: string) {
-  const rows = await db.all<any>('SELECT * FROM tasks WHERE plan_id = ? ORDER BY no ASC', planId);
+async function getTasks(planId: string, forBoss = false) {
+  const rows = await db.all<any>(
+    `SELECT * FROM tasks WHERE plan_id = ? ${forBoss ? 'AND visiblejefe=1' : ''} ORDER BY no ASC`, planId,
+  );
   return rows.map((r) => ({
     id: r.id, no: r.no, especialista: r.especialista, proyecto: r.proyecto,
     tarea: r.tarea, dia: r.dia, dependencia: r.dependencia || 'Ninguna',
     assignedTaskId: r.assigned_task_id || undefined,
+    visiblejefe: Number(r.visiblejefe) === 1 ? 1 : 0,
   }));
 }
 
@@ -275,8 +284,8 @@ async function getReviews(planId: string) {
   }));
 }
 
-async function mapPlan(row: any) {
-  const tareas = await getTasks(row.id);
+async function mapPlan(row: any, forBoss = false) {
+  const tareas = await getTasks(row.id, forBoss);
   const comments = await getReviews(row.id);
   const version = Number(row.version || 1);
   const fileName = `${slug(row.specialist_name)}_${slug(row.month)}_v${version}.json`;
@@ -295,14 +304,15 @@ async function mapPlan(row: any) {
 async function insertTasks(
     planId: string,
     specialist: string,
-    tasks: any[] = []
+    tasks: any[] = [],
+    visiblejefe = 0,
 ) {
     for (const [index, task] of tasks.entries()) {
         await db.run(
             `INSERT INTO tasks
-       (id,plan_id,no,especialista,proyecto,tarea,dia,dependencia,assigned_task_id)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-            `task_${randomUUID()}`,
+       (id,plan_id,no,especialista,proyecto,tarea,dia,dependencia,assigned_task_id,visiblejefe)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+            String(task.id || `task_${randomUUID()}`),
             planId,
             index + 1,
             specialist,
@@ -311,6 +321,7 @@ async function insertTasks(
             String(task.dia || ''),
             String(task.dependencia || 'Ninguna'),
             task.assignedTaskId || null,
+            visiblejefe,
         );
     }
 }
@@ -346,26 +357,44 @@ async function submitPlan(req: AuthRequest, res: Response) {
   }
   const month = String(plan.mes);
   const timestamp = now();
-  const count = await db.get<{ count: number }>(
-    'SELECT COUNT(*) AS count FROM plans WHERE specialist_name = ? AND month = ? AND is_sent_to_boss = 1',
-    user.name, month,
-  );
-  const version = Number(count?.count || 0) + 1;
-  const id = `sent_${randomUUID()}`;
-  const fileName = `${slug(user.name)}_${slug(month)}_v${version}.json`;
+  let sentPlanId = '';
+  let version = 1;
 
   await withTransaction(async () => {
-    await db.run(
-      `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
-       VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
-      id, user.name, month, Number(plan.schemaVersion || 1), version, timestamp, timestamp, timestamp,
+    const count = await db.get<{ count: number }>(
+      'SELECT COUNT(*) AS count FROM plans WHERE specialist_name = ? AND month = ? AND is_sent_to_boss = 1',
+      user.name, month,
     );
-    await insertTasks(id, user.name, plan.tareas);
+    version = Number(count?.count || 0) + 1;
     const draftId = `draft_${user.id}_${slug(month)}`;
-    await db.run('DELETE FROM tasks WHERE plan_id=?', draftId);
-    await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=0', draftId);
-      
-    });
+    const draft = await db.get<any>(
+      'SELECT * FROM plans WHERE id=? AND specialist_name=? AND month=? AND is_sent_to_boss=0',
+      draftId, user.name, month,
+    );
+    sentPlanId = `sent_${randomUUID()}`;
+
+    if (draft) {
+      // Promote the existing draft instead of inserting a second copy of its tasks.
+      await db.run('UPDATE tasks SET visiblejefe=1 WHERE plan_id=?', draftId);
+      await db.run(
+        `UPDATE plans SET id=?,schema_version=?,status='Enviado',is_sent_to_boss=1,
+         version=?,sent_at=?,updated_at=? WHERE id=?`,
+        sentPlanId, Number(plan.schemaVersion || 1), version, timestamp, timestamp, draftId,
+      );
+      // Keep the persisted task rows and IDs; only update their owning plan.
+      await db.run('UPDATE tasks SET plan_id=? WHERE plan_id=?', sentPlanId, draftId);
+      // The submitted payload is the authoritative final state; replace rows in-place transactionally.
+      await db.run('DELETE FROM tasks WHERE plan_id=?', sentPlanId);
+      await insertTasks(sentPlanId, user.name, plan.tareas, 1);
+    } else {
+      await db.run(
+        `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
+         VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
+        sentPlanId, user.name, month, Number(plan.schemaVersion || 1), version, timestamp, timestamp, timestamp,
+      );
+      await insertTasks(sentPlanId, user.name, plan.tareas, 1);
+    }
+  });
 
   await createNotification({
     title: `Nuevo Plan Recibido (v${version})`,
@@ -373,8 +402,8 @@ async function submitPlan(req: AuthRequest, res: Response) {
     type: 'plan_sent', targetRole: 'jefe', date: timestamp,
   });
 
-  const sentPlan = await mapPlan(await db.get('SELECT * FROM plans WHERE id = ?', id));
-  return res.status(201).json({ ...sentPlan, fileName });
+  const sentPlan = await mapPlan(await db.get('SELECT * FROM plans WHERE id = ?', sentPlanId), true);
+  return res.status(201).json(sentPlan);
 }
 
 async function getBootstrap(req: AuthRequest) {
@@ -394,7 +423,7 @@ async function getBootstrap(req: AuthRequest) {
   const planRows = user.role === 'jefe'
     ? await db.all<any>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`)
     : await db.all<any>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`, user.name);
-  const sentPlans = await Promise.all(planRows.map(mapPlan));
+  const sentPlans = await Promise.all(planRows.map((row: any) => mapPlan(row, user.role === 'jefe')));
   const drafts = user.role === 'especialista'
     ? await db.all<any>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=0 ORDER BY updated_at DESC`, user.name)
     : [];
@@ -517,7 +546,7 @@ async function startServer() {
 
   app.get('/api/plans/submitted', allowRoles('jefe'), async (_req, res) => {
     const rows = await db.all<any>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`);
-    return res.json(await Promise.all(rows.map(mapPlan)));
+    return res.json(await Promise.all(rows.map((row: any) => mapPlan(row, true))));
   });
 
   app.get('/api/plans/:id', async (req: AuthRequest, res) => {
@@ -526,7 +555,7 @@ async function startServer() {
         (req.auth!.role === 'especialista' && row.specialist_name !== req.auth!.name)) {
       return res.status(404).json({ error: 'Plan no encontrado.' });
     }
-    return res.json(await mapPlan(row));
+    return res.json(await mapPlan(row, req.auth!.role === 'jefe'));
   });
 
   app.post('/api/plan/draft', allowRoles('especialista'), saveDraft);
