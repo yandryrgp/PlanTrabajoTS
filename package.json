@@ -7,10 +7,21 @@
     "dev": "tsx server/index.ts",
     "dev:client": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
+    "build:server": "tsx build-server.ts",
+    "build:exe": "vite build && npx tsx build-server.ts && npx pkg dist-server/index.mjs --targets node20-win-x64 --output dist-exe/plantrabajo-server.exe",
     "preview": "vite preview",
     "start": "tsx server/index.ts",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "lint": "tsc --noEmit"
+  },
+  "pkg": {
+    "assets": [
+      "dist/**/*",
+      "public/**/*"
+    ],
+    "sqlite3": {
+      "binding": true
+    }
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
@@ -34,16 +45,17 @@
     "web-push": "^3.6.7"
   },
   "devDependencies": {
+    "@types/bcryptjs": "^2.4.6",
     "@types/express": "^4.17.21",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/web-push": "^3.6.4",
     "autoprefixer": "^10.4.21",
     "esbuild": "^0.28.2",
+    "pkg": "^5.8.1",
     "tailwindcss": "^4.3.3",
-    "typescript": "^7.0.2",
-    "@types/bcryptjs": "^2.4.6",
-    "@types/web-push": "^3.6.4"
+    "typescript": "^7.0.2"
   }
 }
