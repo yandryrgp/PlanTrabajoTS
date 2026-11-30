@@ -10,3 +10,4 @@ coverage/
 data/*.db
 data/*.db-*
 data/*.tmp
+/package-lock.json

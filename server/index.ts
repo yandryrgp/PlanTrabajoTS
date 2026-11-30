@@ -176,16 +176,27 @@ async function mapPlan(row: any) {
   };
 }
 
-async function insertTasks(planId: string, specialist: string, tasks: any[] = []) {
-  for (const [index, task] of tasks.entries()) {
-    await db.run(
-      `INSERT INTO tasks (id,plan_id,no,especialista,proyecto,tarea,dia,dependencia,assigned_task_id)
+async function insertTasks(
+    planId: string,
+    specialist: string,
+    tasks: any[] = []
+) {
+    for (const [index, task] of tasks.entries()) {
+        await db.run(
+            `INSERT INTO tasks
+       (id,plan_id,no,especialista,proyecto,tarea,dia,dependencia,assigned_task_id)
        VALUES (?,?,?,?,?,?,?,?,?)`,
-      task.id || `task_${randomUUID()}`, planId, index + 1, specialist,
-      String(task.proyecto || ''), String(task.tarea || ''), String(task.dia || ''),
-      String(task.dependencia || 'Ninguna'), task.assignedTaskId || null,
-    );
-  }
+            `task_${randomUUID()}`,
+            planId,
+            index + 1,
+            specialist,
+            String(task.proyecto || ''),
+            String(task.tarea || ''),
+            String(task.dia || ''),
+            String(task.dependencia || 'Ninguna'),
+            task.assignedTaskId || null,
+        );
+    }
 }
 
 async function saveDraft(req: AuthRequest, res: Response) {
