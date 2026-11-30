@@ -99,6 +99,16 @@ export default function App() {
     });
   }, [currentUser?.id]);
 
+  // Surface persistence failures instead of silently presenting local-only changes as saved.
+  useEffect(() => {
+    const handlePersistenceError = (event: Event) => {
+      const message = (event as CustomEvent<string>).detail || 'No se pudo guardar el cambio en SQLite.';
+      window.alert(`Error de guardado: ${message}`);
+    };
+    window.addEventListener('plantrabajo:persistence-error', handlePersistenceError);
+    return () => window.removeEventListener('plantrabajo:persistence-error', handlePersistenceError);
+  }, []);
+
   // Periodic refresh for notifications targeted strictly to this user
   useEffect(() => {
     const refreshNotifs = () => {
@@ -120,7 +130,10 @@ export default function App() {
 
   const handleUpdateProjects = (newProjects: ProjectCatalogItem[]) => {
     setProjects(newProjects);
-    SharedStorage.saveProjects(newProjects);
+    void SharedStorage.saveProjects(newProjects).catch((error) => {
+      const message = error instanceof Error ? error.message : 'No se pudieron guardar los proyectos.';
+      window.dispatchEvent(new CustomEvent('plantrabajo:persistence-error', { detail: message }));
+    });
   };
 
   const handleSelectProfile = (profile: 'especialista' | 'jefe') => {
@@ -175,6 +188,20 @@ export default function App() {
   };
 
   const handleLogout = async () => {
+    // Persist the latest specialist plan and wait for every queued SQLite write
+    // before removing the authentication token. If persistence fails, keep the
+    // session open so the user can retry instead of losing unsaved work.
+    try {
+      if (currentUser?.role === 'especialista') {
+        await SharedStorage.saveCurrentPlan(currentPlan);
+      }
+      await sqliteService.flushPendingWrites();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No se pudieron completar los guardados pendientes.';
+      window.alert(`No se cerró la sesión para proteger tus cambios. ${message}`);
+      return;
+    }
+
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
         const registration = await navigator.serviceWorker.ready;
