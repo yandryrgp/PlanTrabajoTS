@@ -111,7 +111,11 @@ export default function App() {
 
   const handleUpdatePlan = (newPlan: PlanTrabajo) => {
     setCurrentPlan(newPlan);
-    SharedStorage.saveCurrentPlan(newPlan);
+    void SharedStorage.saveCurrentPlan(newPlan).catch((error) => {
+      const message = error instanceof Error ? error.message : 'Error desconocido al guardar el borrador.';
+      console.error('[PlanTrabajo] No se pudo guardar el borrador en SQLite:', error);
+      window.dispatchEvent(new CustomEvent('plantrabajo:draft-save-error', { detail: message }));
+    });
   };
 
   const handleUpdateProjects = (newProjects: ProjectCatalogItem[]) => {
