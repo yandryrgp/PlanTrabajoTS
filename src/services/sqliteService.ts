@@ -152,7 +152,7 @@ class SQLiteService {
       const changed = JSON.stringify(this.cache) !== JSON.stringify(nextCache);
       this.cache = nextCache;
 
-      if (data.users?.length) localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
+      if (Array.isArray(data.users)) localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
       if (data.bossPassword) localStorage.setItem('plantrabajo_boss_password', data.bossPassword);
       if (changed) this.emit();
     } catch {
