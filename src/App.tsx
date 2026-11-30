@@ -92,12 +92,21 @@ export default function App() {
   }, [currentUser?.id]);
 
   // Apply refreshed server data to top-level React state.
+  // IMPORTANT: on reload the initial React plan comes from the browser cache.
+  // When /api/bootstrap finishes, hydrate the specialist plan from the server
+  // cache as well; otherwise the UI keeps showing the stale initial plan even
+  // though SQLite returned the saved draft successfully.
   useEffect(() => {
     return sqliteService.subscribe(() => {
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(currentUser));
+      if (currentUser?.role === 'especialista') {
+        setCurrentPlan((current) =>
+          SharedStorage.getCurrentPlan(currentUser.name, current.mes)
+        );
+      }
     });
-  }, [currentUser?.id]);
+  }, [currentUser?.id, currentUser?.name, currentUser?.role]);
 
   // Surface persistence failures instead of silently presenting local-only changes as saved.
   useEffect(() => {
