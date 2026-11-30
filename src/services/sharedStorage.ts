@@ -39,8 +39,8 @@ export const SharedStorage = {
   /**
    * Saves plan as private draft in SQLite (is_sent_to_boss = 0 unless already sent)
    */
-  saveCurrentPlan(plan: PlanTrabajo): void {
-    sqliteService.saveDraftPlan(plan);
+  saveCurrentPlan(plan: PlanTrabajo): Promise<void> {
+    return sqliteService.saveDraftPlan(plan);
   },
 
   /**
@@ -141,7 +141,9 @@ export const SharedStorage = {
   },
 
   saveAutosave(plan: PlanTrabajo): void {
-    sqliteService.saveDraftPlan(plan);
+    void sqliteService.saveDraftPlan(plan).catch((error) => {
+      console.warn('[PlanTrabajo] No se pudo guardar el autoguardado:', error);
+    });
   },
 
   getAutosave(): { timestamp: number; plan: PlanTrabajo } | null {
