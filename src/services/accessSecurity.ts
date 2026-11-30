@@ -1,3 +1,5 @@
+import { sqliteService } from './sqliteService';
+
 const SECURITY_KEY = 'plantrabajo_boss_password';
 const DEFAULT_BOSS_PASSWORD = 'jefe'; // easy default for demo and testing
 
@@ -8,6 +10,7 @@ export const AccessSecurity = {
 
   setPassword(newPassword: string): void {
     localStorage.setItem(SECURITY_KEY, newPassword.trim());
+    sqliteService.saveBossPassword(newPassword.trim());
   },
 
   verifyPassword(attempt: string): boolean {

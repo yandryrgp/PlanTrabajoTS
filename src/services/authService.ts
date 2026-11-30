@@ -1,5 +1,6 @@
 import { UserAccount, UserRole } from '../types';
 import { AccessSecurity } from './accessSecurity';
+import { sqliteService } from './sqliteService';
 
 const USERS_STORAGE_KEY = 'plantrabajo_users';
 const CURRENT_USER_KEY = 'plantrabajo_current_user';

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Database, Download, Check, ShieldCheck, HardDrive, RefreshCw, Layers, FileCode, CheckCircle2 } from 'lucide-react';
+import { Database, Download, ShieldCheck, CheckCircle2, HardDrive } from 'lucide-react';
 import { sqliteService } from '../services/sqliteService';
 
 interface SqliteDatabaseModalProps {
@@ -12,6 +12,7 @@ export const SqliteDatabaseModal: React.FC<SqliteDatabaseModalProps> = ({
   onClose
 }) => {
   const [stats, setStats] = useState({
+    dbPath: 'data/plantrabajo.db',
     totalPlans: 0,
     sentPlans: 0,
     totalTasks: 0,
@@ -23,27 +24,31 @@ export const SqliteDatabaseModal: React.FC<SqliteDatabaseModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setStats(sqliteService.getDatabaseStats());
+      sqliteService.fetchDatabaseStats().then(setStats).catch(() => {});
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  const handleDownloadDb = () => {
-    const binary = sqliteService.exportDatabaseBinary();
-    if (!binary) return;
+  const handleDownloadDb = async () => {
+    try {
+      const res = await fetch('/api/db/download');
+      if (!res.ok) throw new Error('Download failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `plantrabajo_${new Date().toISOString().slice(0, 10)}.db`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
 
-    const blob = new Blob([binary as any], { type: 'application/x-sqlite3' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `plantrabajo_${new Date().toISOString().slice(0, 10)}.db`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-
-    setDownloadSuccess(true);
-    setTimeout(() => setDownloadSuccess(false), 3000);
+      setDownloadSuccess(true);
+      setTimeout(() => setDownloadSuccess(false), 3000);
+    } catch {
+      alert('No se pudo descargar el archivo desde el servidor. Verifique que server.ts esté ejecutándose.');
+    }
   };
 
   return (
@@ -57,8 +62,8 @@ export const SqliteDatabaseModal: React.FC<SqliteDatabaseModalProps> = ({
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Motor SQLite (plantrabajo.db)</h2>
-              <p className="text-xs text-slate-400">Persistencia relacional de planes y tareas</p>
+              <h2 className="text-base font-bold">Base de Datos SQLite (plantrabajo.db)</h2>
+              <p className="text-xs text-slate-400">Almacenamiento físico en disco del servidor</p>
             </div>
           </div>
           <button 
@@ -72,6 +77,17 @@ export const SqliteDatabaseModal: React.FC<SqliteDatabaseModalProps> = ({
         {/* Content */}
         <div className="p-6 space-y-5">
           
+          {/* Physical Path */}
+          <div className="p-3.5 bg-slate-50 dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-slate-700 text-xs space-y-1.5">
+            <div className="flex items-center gap-2 font-bold text-slate-800 dark:text-slate-200">
+              <HardDrive className="w-4 h-4 text-indigo-500 shrink-0" />
+              <span>Ubicación física del archivo SQLite:</span>
+            </div>
+            <p className="font-mono text-[11px] bg-white dark:bg-slate-950 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-indigo-600 dark:text-indigo-400 break-all">
+              {stats.dbPath}
+            </p>
+          </div>
+
           {/* Privacy Note */}
           <div className="p-3.5 bg-indigo-50/80 dark:bg-indigo-950/40 rounded-2xl border border-indigo-200 dark:border-indigo-900/60 text-xs text-slate-700 dark:text-slate-300 space-y-1.5">
             <div className="flex items-center gap-2 font-bold text-indigo-700 dark:text-indigo-400">
@@ -131,7 +147,7 @@ export const SqliteDatabaseModal: React.FC<SqliteDatabaseModalProps> = ({
               className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md shadow-indigo-600/30"
             >
               <Download className="w-4 h-4" />
-              <span>Descargar Archivo de Base de Datos (plantrabajo.db)</span>
+              <span>Descargar Copia de plantrabajo.db</span>
             </button>
           </div>
 
