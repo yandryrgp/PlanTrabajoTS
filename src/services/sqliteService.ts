@@ -54,6 +54,8 @@ class SQLiteService {
   private serverAvailable = false;
   private syncInProgress = false;
   private pendingWrites = 0;
+  private cacheMutationVersion = 0;
+  private draftWriteQueues = new Map<string, Promise<void>>();
 
   constructor() {
     try {
@@ -96,6 +98,7 @@ class SQLiteService {
   async syncFromServer(): Promise<void> {
     if (this.syncInProgress || this.pendingWrites > 0) return;
     this.syncInProgress = true;
+    const mutationVersionAtStart = this.cacheMutationVersion;
     try {
       const res = await apiFetch('/api/bootstrap');
       if (!res.ok) {
@@ -103,6 +106,10 @@ class SQLiteService {
         return;
       }
       const data = (await res.json()) as BootstrapPayload;
+      // A bootstrap request may have started before a local write. Never let
+      // that older response replace newer in-memory edits or pending writes.
+      if (this.pendingWrites > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
+
       const nextCache: BootstrapPayload = {
         dbPath: data.dbPath || 'data/plantrabajo.db',
         users: data.users || [],
@@ -138,6 +145,7 @@ class SQLiteService {
 
   private async postJson(url: string, body?: unknown, method: string = 'POST'): Promise<void> {
     this.pendingWrites++;
+    this.cacheMutationVersion++;
     try {
       const response = await apiFetch(url, {
         method,
@@ -182,7 +190,7 @@ class SQLiteService {
     return this.getDefaultPlan(specialistName, month);
   }
 
-  saveDraftPlan(plan: PlanTrabajo): void {
+  saveDraftPlan(plan: PlanTrabajo): Promise<void> {
     const now = new Date().toISOString();
     const updatedPlan = { ...plan, updatedAt: now };
 
@@ -199,7 +207,44 @@ class SQLiteService {
     }
 
     this.saveLocalCache();
-    void this.postJson('/api/plan/draft', updatedPlan);
+
+    // Serialize draft writes per specialist/month. Otherwise a slower older
+    // request can arrive after a newer one and replace the latest task list.
+    const queueKey = `${plan.especialista.trim().toLowerCase()}::${plan.mes.trim().toLowerCase()}`;
+    const previousWrite = this.draftWriteQueues.get(queueKey) || Promise.resolve();
+    this.pendingWrites++;
+    this.cacheMutationVersion++;
+
+    const currentWrite = previousWrite.catch(() => undefined).then(async () => {
+      try {
+        const response = await apiFetch('/api/plan/draft', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(updatedPlan),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(typeof result.error === 'string'
+            ? result.error
+            : `El servidor rechazó el guardado (HTTP ${response.status}).`);
+        }
+        this.serverAvailable = true;
+      } catch (error) {
+        this.serverAvailable = false;
+        throw error;
+      } finally {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
+      }
+    });
+
+    this.draftWriteQueues.set(queueKey, currentWrite);
+    try {
+      await currentWrite;
+    } finally {
+      if (this.draftWriteQueues.get(queueKey) === currentWrite) {
+        this.draftWriteQueues.delete(queueKey);
+      }
+    }
   }
 
   async sendPlanToBoss(plan: PlanTrabajo): Promise<SentPlan> {
