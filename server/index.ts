@@ -25,7 +25,7 @@ const DATA_DIR = path.resolve(process.env.PLANTRABAJO_DATA_DIR || path.join(APP_
 const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
 const TOKEN_TTL = '12h';
-const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@plantrabajo.local';
+const VAPID_SUBJECT = (process.env.VAPID_SUBJECT || 'mailto:admin@plantrabajo.app').trim();
 let activeVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
 let activeVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
 let PUSH_ENABLED = false;
@@ -325,7 +325,7 @@ async function sendPushToTarget(
       await webpush.sendNotification(subscription, payload);
     } catch (error: any) {
       const statusCode = Number(error?.statusCode || 0);
-      if (statusCode === 404 || statusCode === 410) {
+      if (statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 410) {
         await db.run('DELETE FROM push_subscriptions WHERE id=?', recipient.id);
       } else {
         console.error('[Push] Delivery failed:', statusCode || error?.message || error);
@@ -770,6 +770,7 @@ async function startServer() {
     });
     let delivered = 0;
     let removed = 0;
+    let lastErrorStatus = 0;
     await Promise.all(
       recipients.map(async (recipient: any) => {
         try {
@@ -780,8 +781,9 @@ async function startServer() {
           delivered++;
         } catch (error: any) {
           const statusCode = Number(error?.statusCode || 0);
-          if (statusCode === 404 || statusCode === 410) {
-            await db.run('DELETE FROM push_subscriptions WHERE id=?', recipient.id);
+          lastErrorStatus = statusCode || lastErrorStatus;
+          if (statusCode === 401 || statusCode === 403 || statusCode === 404 || statusCode === 410) {
+            await db.run('DELETE FROM push_subscriptions WHERE id=? AND user_id=?', recipient.id, req.auth!.id);
             removed++;
           } else {
             console.error('[Push] Test delivery failed:', statusCode || error?.message || error);
@@ -789,7 +791,13 @@ async function startServer() {
         }
       }),
     );
-    return res.json({ ok: true, delivered, removed });
+    return res.json({
+      ok: delivered > 0,
+      delivered,
+      removed,
+      needsResubscribe: delivered === 0 && removed > 0,
+      lastErrorStatus: lastErrorStatus || undefined,
+    });
   });
 
   app.get('/api/bootstrap', async (req: AuthRequest, res) => res.json(await getBootstrap(req)));

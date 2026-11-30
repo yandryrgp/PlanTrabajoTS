@@ -166,7 +166,15 @@ export const BrowserNotificationControls: React.FC<Props> = ({
     return navigator.serviceWorker.register('/sw.js');
   };
 
-  const registerPushSubscription = async (existingConfig?: PushConfig) => {
+  const uint8ArraysEqual = (a: Uint8Array, b: Uint8Array) => {
+    if (a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if (a[i] !== b[i]) return false;
+    }
+    return true;
+  };
+
+  const registerPushSubscription = async (existingConfig?: PushConfig, forceRenew = false) => {
     if (!window.isSecureContext) {
       setIsSubscribed(false);
       setPushStatus('Requiere HTTPS para notificaciones en Windows/Android');
@@ -194,11 +202,27 @@ export const BrowserNotificationControls: React.FC<Props> = ({
       return false;
     }
 
+    const expectedKey = urlBase64ToUint8Array(config.publicKey);
     let subscription = await registration.pushManager.getSubscription();
+    if (subscription) {
+      const existingRawKey = subscription.options?.applicationServerKey;
+      const existingKeyBytes = existingRawKey ? new Uint8Array(existingRawKey) : null;
+      const keyMismatch = !existingKeyBytes || !uint8ArraysEqual(existingKeyBytes, expectedKey);
+      if (forceRenew || keyMismatch) {
+        await apiFetch('/api/push/subscribe', {
+          method: 'DELETE',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ endpoint: subscription.endpoint }),
+        }).catch(() => undefined);
+        await subscription.unsubscribe().catch(() => undefined);
+        subscription = null;
+      }
+    }
+
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: urlBase64ToUint8Array(config.publicKey),
+        applicationServerKey: expectedKey,
       });
     }
     const response = await apiFetch('/api/push/subscribe', {
@@ -382,8 +406,12 @@ export const BrowserNotificationControls: React.FC<Props> = ({
     setIsTestingOs(true);
     try {
       if (isSubscribed) {
-        const res = await apiFetch('/api/push/test', { method: 'POST' });
-        const data = await res.json().catch(() => ({}));
+        let res = await apiFetch('/api/push/test', { method: 'POST' });
+        let data = await res.json().catch(() => ({}));
+        if ((res.status === 404 || data.needsResubscribe) && (await registerPushSubscription(undefined, true))) {
+          res = await apiFetch('/api/push/test', { method: 'POST' });
+          data = await res.json().catch(() => ({}));
+        }
         if (res.ok && Number(data.delivered || 0) > 0) {
           setPushStatus('Aviso enviado al sistema (Windows / Android)');
           if (soundEnabled) playAlert();
