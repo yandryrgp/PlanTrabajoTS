@@ -21,7 +21,7 @@ interface AuthRequest extends Request { auth?: AuthPayload }
 let db: Database;
 
 const now = () => new Date().toISOString();
-const slug = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+const slug = (value: string) => value.replace(/[^a-zA-Z0-9-_]/g, '_');
 const publicUser = (u: any) => ({
   id: u.id, name: u.name, email: u.email, role: u.role,
   title: u.title || undefined, department: u.department || undefined,
