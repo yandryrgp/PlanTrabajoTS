@@ -14,7 +14,6 @@ import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from '.
 import { exportPlanToPdf } from './utils/pdfExporter';
 import { BrowserNotificationControls } from './components/BrowserNotificationControls';
 import { apiFetch } from './services/apiClient';
-import { WelcomePage } from './components/WelcomePage';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
@@ -352,21 +351,11 @@ export default function App() {
   const unreadCount = notifications.filter(n => !n.read).length;
 
   if (!currentUser) {
-    if (registrationStatus === 'checking') {
-      return (
-        <div className="min-h-screen bg-slate-950 flex items-center justify-center">
-          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo" className="w-[min(78vw,520px)] h-auto" />
-        </div>
-      );
-    }
-    if (!isAuthModalOpen) {
-      return <WelcomePage onLogin={() => setIsAuthModalOpen(true)} />;
-    }
     return (
       <div className="min-h-screen bg-slate-950">
         <AuthModal
           isOpen={true}
-          onClose={() => setIsAuthModalOpen(false)}
+          isMandatory={true}
           onSuccess={handleAuthSuccess}
           initialRole={activeProfile}
           initialTab="login"
