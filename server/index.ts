@@ -181,7 +181,7 @@ async function initializeDatabase() {
   // Migrate legacy plain-text passwords to bcrypt hashes.
   const users = await db.all<any>('SELECT id,password FROM users');
   for (const user of users) {
-    if (!/^\\$2[aby]\\$/.test(user.password || '')) {
+    if (!/^\$2[aby]\$/.test(user.password || '')) {
       await db.run('UPDATE users SET password = ? WHERE id = ?', bcrypt.hashSync(String(user.password || ''), 12), user.id);
     }
   }
