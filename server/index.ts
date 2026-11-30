@@ -207,18 +207,24 @@ async function initializeDatabase() {
   }
 }
 
-async function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
+async function authenticate(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return res.status(401).json({ error: 'Autenticación requerida.' });
+  if (!token) {
+    res.status(401).json({ error: 'Autenticación requerida.' });
+    return;
+  }
   try {
     const payload = jwt.verify(token, JWT_SECRET) as AuthPayload;
     const user = await db.get<any>('SELECT id,name,email,role FROM users WHERE id=?', payload.id);
-    if (!user) return res.status(401).json({ error: 'La cuenta ya no existe o fue desactivada.' });
+    if (!user) {
+      res.status(401).json({ error: 'La cuenta ya no existe o fue desactivada.' });
+      return;
+    }
     req.auth = { id: user.id, name: user.name, email: user.email, role: user.role };
-    return next();
+    next();
   } catch {
-    return res.status(401).json({ error: 'Sesión inválida o expirada.' });
+    res.status(401).json({ error: 'Sesión inválida o expirada.' });
   }
 }
 
@@ -564,12 +570,13 @@ async function startServer() {
     return res.json({ ok: true });
   });
 
-  app.use('/api', async (req: AuthRequest, res: Response, next: NextFunction) => {
+  app.use('/api', async (req: AuthRequest, res: Response, next: NextFunction): Promise<void> => {
     const user = req.auth ? await db.get<any>('SELECT must_change_password FROM users WHERE id=?', req.auth.id) : null;
     if (Number(user?.must_change_password) === 1) {
-      return res.status(403).json({ error: 'Debe cambiar la contraseña inicial antes de utilizar el sistema.', mustChangePassword: true });
+      res.status(403).json({ error: 'Debe cambiar la contraseña inicial antes de utilizar el sistema.', mustChangePassword: true });
+      return;
     }
-    return next();
+    next();
   });
 
   app.post('/api/users', allowRoles('jefe'), async (req: AuthRequest, res) => {
