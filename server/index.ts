@@ -559,7 +559,8 @@ async function startServer() {
       title: `Plan ${row.month}: ${status}`,
       message: `${req.auth!.name} ha evaluado su plan como "${status}".`,
       type: 'plan_reviewed', targetRole: 'especialista', targetUser: row.specialist_name, date: timestamp,
-    });    return res.json({ ok: true });
+    });
+    return res.json({ ok: true });
   });
 
   app.post('/api/plan/delete-month', allowRoles('jefe'), async (req, res) => {
@@ -582,7 +583,7 @@ async function startServer() {
     const specialist = String(req.body?.especialista || '');
     if (!specialist) return res.status(400).json({ error: 'Especialista obligatorio.' });
     const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND is_sent_to_boss=1', specialist);
-    return await withTransaction(async () => {
+    await withTransaction(async () => {
       for (const item of targets) {
         await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
