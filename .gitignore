@@ -11,3 +11,6 @@ data/*.db
 data/*.db-*
 data/*.tmp
 /package-lock.json
+
+# Local HTTPS certificates (never commit private keys)
+certs/
