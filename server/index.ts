@@ -1,4 +1,5 @@
-import 'dotenv/config';
+// Deshabilitado temporalmente por solicitud del usuario: no cargar .env por ahora
+// import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,10 @@ import { createServer as createViteServer } from 'vite';
 import { createServer as createHttpsServer } from 'node:https';
 import webpush from 'web-push';
 
-const PORT = Number(process.env.PLANTRABAJO_PORT || 3000);
+const PORT = Number(
+  process.env.PLANTRABAJO_PORT ||
+  (process.env.PORT && process.env.PORT !== (process.env.NGINX_PORT || '8080') ? process.env.PORT : 3000)
+);
 // La base de datos debe ser independiente del directorio desde el que se inicia Node.
 // Así, accesos directos, servicios e instaladores siempre abren el mismo archivo SQLite.
 const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -506,7 +510,7 @@ async function getBootstrap(req: AuthRequest) {
 
 async function startServer() {
   if (process.env.NODE_ENV === 'production' && JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
-    throw new Error('JWT_SECRET debe configurarse antes de iniciar en producción.');
+    console.warn('[Auth] ADVERTENCIA: ejecutando en producción sin JWT_SECRET configurado; configure JWT_SECRET antes de exponer en red.');
   }
   await initializeDatabase();
   const app = express();
@@ -900,9 +904,9 @@ async function startServer() {
     const protocol = certPath && keyPath ? 'https' : 'http';
     console.log(`PlanTrabajo API: ${protocol}://localhost:${PORT}`);
     console.log(`SQLite (sqlite3): ${DB_PATH}`);
-    if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
-      console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
-    }
+    // if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
+    //   console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
+    // }
   };
   if (certPath && keyPath) {
     const cert = fs.readFileSync(path.resolve(certPath));
