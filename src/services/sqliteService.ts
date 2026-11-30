@@ -202,52 +202,42 @@ class SQLiteService {
     void this.postJson('/api/plan/draft', updatedPlan);
   }
 
-  sendPlanToBoss(plan: PlanTrabajo): SentPlan {
-    const now = new Date();
-    const sentAt = now.toISOString();
-    const safeEsp = (plan.especialista || 'Especialista').replace(/[^a-zA-Z0-9-_]/g, '_');
-    const safeMes = (plan.mes || 'Mes').replace(/[^a-zA-Z0-9-_]/g, '_');
-
-    const existing = this.cache.sentPlans.filter(
-      (sp) =>
-        sp.sentBy.trim().toLowerCase() === plan.especialista.trim().toLowerCase() &&
-        sp.plan.mes.trim().toLowerCase() === plan.mes.trim().toLowerCase()
-    );
-    const nextVersion = existing.length + 1;
-    const fileName = `${safeEsp}_${safeMes}_v${nextVersion}.json`;
-
-    const sentPlan: SentPlan = {
-      schemaVersion: 1,
-      sentBy: plan.especialista,
-      sentAt,
-      mode: 'Especialista',
-      fileName,
-      version: nextVersion,
-      status: 'Enviado',
-      comments: plan.comments || [],
-      plan: { ...plan, schemaVersion: 1, status: 'Enviado' },
-    };
-
-    this.cache.sentPlans = [sentPlan, ...this.cache.sentPlans];
-
-    // Remove from drafts or update draft status
-    this.cache.drafts = this.cache.drafts.filter(
-      (d) =>
-        !(
-          d.especialista.trim().toLowerCase() === plan.especialista.trim().toLowerCase() &&
-          d.mes.trim().toLowerCase() === plan.mes.trim().toLowerCase()
-        )
-    );
-
-    this.addNotification({
-      title: `Nuevo Plan Recibido (v${nextVersion})`,
-      message: `${plan.especialista} ha remitido a la Jefatura su plan para ${plan.mes} (${plan.tareas.length} tareas).`,
-      type: 'plan_sent',
-      targetRole: 'jefe',
+  async sendPlanToBoss(plan: PlanTrabajo): Promise<SentPlan> {
+    // Do not report success or mutate the submitted-plan cache until SQLite confirms the write.
+    // The current draft remains in localStorage if the request fails.
+    const response = await apiFetch('/api/plan/send', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(plan),
     });
 
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const message = typeof result.error === 'string'
+        ? result.error
+        : `El servidor rechazó el envío (HTTP ${response.status}).`;
+      throw new Error(message);
+    }
+
+    if (!result || !result.fileName || !result.plan) {
+      throw new Error('El servidor respondió sin confirmar el registro del plan.');
+    }
+
+    const sentPlan = result as SentPlan;
+    this.cache.sentPlans = [
+      sentPlan,
+      ...this.cache.sentPlans.filter(item => item.id !== (sentPlan as any).id),
+    ];
+    this.cache.drafts = this.cache.drafts.filter(
+      draft => !(
+        draft.especialista.trim().toLowerCase() === plan.especialista.trim().toLowerCase() &&
+        draft.mes.trim().toLowerCase() === plan.mes.trim().toLowerCase()
+      )
+    );
     this.emit();
-    void this.postJson('/api/plan/send', plan).then(() => this.syncFromServer());
+
+    // Refresh notifications and the authoritative server snapshot after confirmation.
+    await this.syncFromServer();
     return sentPlan;
   }
 
