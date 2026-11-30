@@ -53,6 +53,7 @@ class SQLiteService {
   private listeners: Set<() => void> = new Set();
   private serverAvailable = false;
   private syncInProgress = false;
+  private syncPromise: Promise<void> | null = null;
   private pendingWrites = 0;
   private cacheMutationVersion = 0;
   private draftWriteQueues = new Map<string, Promise<void>>();
@@ -102,18 +103,37 @@ class SQLiteService {
   }
 
   async syncFromServer(): Promise<void> {
-    if (this.syncInProgress || this.pendingWrites > 0) return;
+    // Background refreshes may skip while another request is running.
+    if (this.syncPromise || this.pendingWrites > 0) return;
+    const request = this.fetchServerSnapshot();
+    this.syncPromise = request;
     this.syncInProgress = true;
+    try {
+      await request;
+    } finally {
+      if (this.syncPromise === request) this.syncPromise = null;
+      this.syncInProgress = false;
+    }
+  }
+
+  // Authentication changes must not reuse a bootstrap started with the
+  // previous user's token. Wait for it to finish, then fetch with the new token.
+  async refreshForCurrentUser(): Promise<void> {
+    while (this.syncPromise) {
+      await this.syncPromise;
+    }
+    await this.syncFromServer();
+  }
+
+  private async fetchServerSnapshot(): Promise<void> {
     const mutationVersionAtStart = this.cacheMutationVersion;
     try {
       const res = await apiFetch('/api/bootstrap');
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) this.serverAvailable = false;
-        return;
+        throw new Error(`No se pudo actualizar la sesión (HTTP ${res.status}).`);
       }
       const data = (await res.json()) as BootstrapPayload;
-      // A bootstrap request may have started before a local write. Never let
-      // that older response replace newer in-memory edits or pending writes.
       if (this.pendingWrites > 0 || this.writeErrors.size > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
 
       const nextCache: BootstrapPayload = {
@@ -129,23 +149,15 @@ class SQLiteService {
         bossPassword: data.bossPassword || 'jefe',
       };
       this.serverAvailable = true;
-
-      // Avoid unnecessary React updates when the server data has not changed.
       const changed = JSON.stringify(this.cache) !== JSON.stringify(nextCache);
       this.cache = nextCache;
 
-      if (data.users?.length) {
-        localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
-      }
-      if (data.bossPassword) {
-        localStorage.setItem('plantrabajo_boss_password', data.bossPassword);
-      }
-
+      if (data.users?.length) localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
+      if (data.bossPassword) localStorage.setItem('plantrabajo_boss_password', data.bossPassword);
       if (changed) this.emit();
-    } catch {
+    } catch (error) {
       this.serverAvailable = false;
-    } finally {
-      this.syncInProgress = false;
+      throw error;
     }
   }
 
