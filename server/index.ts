@@ -24,11 +24,23 @@ const DATA_DIR = path.resolve(process.env.PLANTRABAJO_DATA_DIR || path.join(APP_
 const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
 const TOKEN_TTL = '12h';
-const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
-const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
+const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
+const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@plantrabajo.local';
-const PUSH_ENABLED = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
-if (PUSH_ENABLED) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+let PUSH_ENABLED = Boolean(
+  VAPID_PUBLIC_KEY &&
+  VAPID_PRIVATE_KEY &&
+  !VAPID_PUBLIC_KEY.startsWith('REPLACE_') &&
+  !VAPID_PRIVATE_KEY.startsWith('REPLACE_')
+);
+if (PUSH_ENABLED) {
+  try {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  } catch (err) {
+    console.warn('[Push] Claves VAPID inválidas; Web Push deshabilitado:', err instanceof Error ? err.message : err);
+    PUSH_ENABLED = false;
+  }
+}
 
 type Role = 'jefe' | 'especialista';
 interface AuthPayload { id: string; name: string; email: string; role: Role }
@@ -897,18 +909,24 @@ async function startServer() {
 
   const certPath = process.env.TLS_CERT_FILE;
   const keyPath = process.env.TLS_KEY_FILE;
-  if (Boolean(certPath) !== Boolean(keyPath)) {
-    throw new Error('TLS_CERT_FILE y TLS_KEY_FILE deben configurarse juntos.');
+  const hasCertFiles = Boolean(
+    certPath &&
+    keyPath &&
+    fs.existsSync(path.resolve(certPath)) &&
+    fs.existsSync(path.resolve(keyPath))
+  );
+  if ((certPath || keyPath) && !hasCertFiles) {
+    console.warn('[TLS] Certificados TLS no encontrados; iniciando servidor HTTP estándar.');
   }
   const onListening = () => {
-    const protocol = certPath && keyPath ? 'https' : 'http';
+    const protocol = hasCertFiles ? 'https' : 'http';
     console.log(`PlanTrabajo API: ${protocol}://localhost:${PORT}`);
     console.log(`SQLite (sqlite3): ${DB_PATH}`);
     // if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
     //   console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
     // }
   };
-  if (certPath && keyPath) {
+  if (hasCertFiles && certPath && keyPath) {
     const cert = fs.readFileSync(path.resolve(certPath));
     const key = fs.readFileSync(path.resolve(keyPath));
     createHttpsServer({ cert, key }, app).listen(PORT, '0.0.0.0', onListening);
