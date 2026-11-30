@@ -59,6 +59,18 @@ export default function App() {
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
 
+  useEffect(() => {
+    const handleExpiredSession = () => {
+      AuthService.logout();
+      setCurrentUser(null);
+      setIsPasswordChangeRequired(false);
+      setIsBossUnlocked(false);
+      setIsAuthModalOpen(true);
+    };
+    window.addEventListener('plantrabajo:auth-expired', handleExpiredSession);
+    return () => window.removeEventListener('plantrabajo:auth-expired', handleExpiredSession);
+  }, []);
+
   // Sync dark mode class on html/root
   useEffect(() => {
     if (isDarkMode) {
