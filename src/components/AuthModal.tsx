@@ -30,7 +30,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   // Register form state
   const [regName, setRegName] = useState('');
-  const [regEmail, setRegEmail] = useState('');
+  const [regUsername, setRegUsername] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [regTitle, setRegTitle] = useState('');
   const [regDepartment, setRegDepartment] = useState('');
@@ -58,17 +58,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regName.trim() || !regEmail.trim() || (role === 'especialista' && !regPassword.trim())) {
-      setErrorMsg('Debe completar el nombre, correo y contraseña.');
+    if (!regName.trim() || !regUsername.trim() || (role === 'especialista' && !regPassword.trim())) {
+      setErrorMsg('Debe completar el nombre de usuario y la contraseña.');
       return;
     }
 
     const res = await AuthService.register({
       name: regName,
-      email: regEmail,
+      username: regUsername,
       password: role === 'jefe' ? 'jefe' : regPassword,
       role,
-      title: regTitle || (role === 'especialista' ? 'Especialista' : 'Jefe de Operaciones'),
+      title: regTitle || (role === 'especialista' ? 'Especialista' : 'Director'),
       department: regDepartment || 'Área Operativa'
     });
 
@@ -252,14 +252,17 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-indigo-500" /> Correo Institucional
+                    <Mail className="w-3.5 h-3.5 text-indigo-500" /> Nombre de Usuario
                   </label>
                   <input
-                    type="email"
+                    type="text"
                     required
-                    placeholder="daniel@empresa.cu"
-                    value={regEmail}
-                    onChange={(e) => setRegEmail(e.target.value)}
+                    minLength={3}
+                    maxLength={32}
+                    pattern="[A-Za-z0-9._-]+"
+                    placeholder="Ej. daniel.h"
+                    value={regUsername}
+                    onChange={(e) => setRegUsername(e.target.value)}
                     className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
                   />
                 </div>
@@ -288,7 +291,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </label>
                   <input
                     type="text"
-                    placeholder="Ej. Especialista en Seguridad"
+                    placeholder={role === 'jefe' ? 'Director' : 'Ej. Especialista en Seguridad'}
                     value={regTitle}
                     onChange={(e) => setRegTitle(e.target.value)}
                     className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
