@@ -804,7 +804,7 @@ async function startServer() {
   app.get('/api/db/download', allowRoles('jefe'), async (_req, res) => res.download(DB_PATH, 'plantrabajo.db'));
 
   if (process.env.NODE_ENV !== 'production') {
-    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
+    const vite = await createViteServer({ server: { middlewareMode: true, hmr: false }, appType: 'spa' });
     app.use(vite.middlewares);
   } else {
     const dist = path.resolve(process.cwd(), 'dist');
