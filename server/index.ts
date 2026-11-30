@@ -473,6 +473,93 @@ async function startServer() {
     } catch (error) { await db.run('ROLLBACK'); throw error; }
   });
 
+  app.post('/api/directives', allowRoles('jefe'), async (req: AuthRequest, res) => {
+    const title = String(req.body?.title || '').trim();
+    const content = String(req.body?.content || '').trim();
+    const priority = String(req.body?.priority || 'normal');
+    if (!title || !content || !['normal', 'alta', 'urgente'].includes(priority)) {
+      return res.status(400).json({ error: 'Orientación inválida.' });
+    }
+    const id = `dir_${randomUUID()}`;
+    const timestamp = now();
+    await db.run(
+      'INSERT INTO directives(id,title,content,date,priority,active) VALUES(?,?,?,?,?,1)',
+      id, title, content, timestamp, priority,
+    );
+    await db.run(
+      `INSERT INTO notifications(id,title,message,date,is_read,type,target_role,target_user)
+       VALUES(?,?,?,?,0,'directive','especialista',NULL)`,
+      `notif_${randomUUID()}`, `Nueva orientación de Jefatura: ${title}`,
+      content.slice(0, 120), timestamp,
+    );
+    return res.status(201).json({ id, title, content, date: timestamp, priority, active: true });
+  });
+
+  app.delete('/api/directives/:id', allowRoles('jefe'), async (req, res) => {
+    await db.run('DELETE FROM directives WHERE id=?', req.params.id);
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/assigned-tasks', allowRoles('jefe'), async (req: AuthRequest, res) => {
+    const task = req.body || {};
+    const target = String(task.targetSpecialist || 'ALL');
+    const proyecto = String(task.proyecto || '').trim();
+    const tarea = String(task.tarea || '').trim();
+    const dia = String(task.dia || '').trim();
+    if (!proyecto || !tarea || !dia) return res.status(400).json({ error: 'La tarea asignada está incompleta.' });
+    const id = `asg_${randomUUID()}`;
+    const timestamp = now();
+    const priority = task.priority === 'alta' ? 'alta' : 'normal';
+    await db.run(
+      `INSERT INTO assigned_tasks(id,target_specialist,proyecto,tarea,dia,dependencia,created_at,assigned_by,priority)
+       VALUES(?,?,?,?,?,?,?,?,?)`,
+      id, target, proyecto, tarea, dia, String(task.dependencia || 'Ninguna'),
+      timestamp, req.auth!.name, priority,
+    );
+    await db.run(
+      `INSERT INTO notifications(id,title,message,date,is_read,type,target_role,target_user)
+       VALUES(?,?,?,?,0,'task_assigned','especialista',?)`,
+      `notif_${randomUUID()}`,
+      `Tarea asignada por Jefatura (${target === 'ALL' ? 'Todos los especialistas' : target})`,
+      `${proyecto}: ${tarea} (${dia} días)`, timestamp, target === 'ALL' ? null : target,
+    );
+    return res.status(201).json({
+      id, targetSpecialist: target, proyecto, tarea, dia,
+      dependencia: String(task.dependencia || 'Ninguna'), createdAt: timestamp,
+      assignedBy: req.auth!.name, priority,
+    });
+  });
+
+  app.delete('/api/assigned-tasks/:id', allowRoles('jefe'), async (req, res) => {
+    await db.run('DELETE FROM assigned_tasks WHERE id=?', req.params.id);
+    return res.json({ ok: true });
+  });
+
+  app.put('/api/template-tasks', allowRoles('jefe'), async (req, res) => {
+    const templates = Array.isArray(req.body) ? req.body : [];
+    await db.run('BEGIN IMMEDIATE');
+    try {
+      await db.run('DELETE FROM template_tasks');
+      for (const item of templates) {
+        await db.run(
+          'INSERT INTO template_tasks(id,proyecto,tarea,dia,dependencia) VALUES(?,?,?,?,?)',
+          String(item.id || `tmpl_${randomUUID()}`), String(item.proyecto || ''),
+          String(item.tarea || ''), String(item.dia || ''), String(item.dependencia || 'Ninguna'),
+        );
+      }
+      await db.run('COMMIT');
+      return res.json({ ok: true });
+    } catch (error) { await db.run('ROLLBACK'); throw error; }
+  });
+
+  app.post('/api/security/boss-password', allowRoles('jefe'), async (req, res) => {
+    const password = String(req.body?.password || '');
+    if (password.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
+    const hash = bcrypt.hashSync(password, 12);
+    await db.run('UPDATE users SET password=? WHERE role=\'jefe\'', hash);
+    return res.json({ ok: true });
+  });
+
   app.get('/api/db/stats', allowRoles('jefe'), async (_req, res) => {
     const totalPlans = await db.get<any>('SELECT COUNT(*) AS count FROM plans');
     const sentPlans = await db.get<any>('SELECT COUNT(*) AS count FROM plans WHERE is_sent_to_boss=1');
