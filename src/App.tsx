@@ -33,6 +33,8 @@ export default function App() {
   });
   const [isBossPasswordModalOpen, setIsBossPasswordModalOpen] = useState<boolean>(false);
 
+  const [hasUnsavedPlanChanges, setHasUnsavedPlanChanges] = useState(false);
+
   const [currentPlan, setCurrentPlan] = useState<PlanTrabajo>(() => {
     const plan = SharedStorage.getCurrentPlan();
     const user = AuthService.getCurrentUser();
@@ -104,10 +106,8 @@ export default function App() {
       if (!active) return;
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(currentUser));
-      if (currentUser.role === 'especialista') {
-        setCurrentPlan((current) =>
-          SharedStorage.getCurrentPlan(currentUser.name, current.mes)
-        );
+      if (currentUser.role === 'especialista' && !hasUnsavedPlanChanges) {
+        setCurrentPlan((current) => SharedStorage.getCurrentPlan(currentUser.name, current.mes));
       }
     };
 
@@ -126,16 +126,15 @@ export default function App() {
       active = false;
       unsubscribe();
     };
-  }, [currentUser?.id, currentUser?.name, currentUser?.role]);
+  }, [currentUser?.id, currentUser?.name, currentUser?.role, hasUnsavedPlanChanges]);
 
-  // Surface persistence failures instead of silently presenting local-only changes as saved.
   useEffect(() => {
-    const handlePersistenceError = (event: Event) => {
-      const message = (event as CustomEvent<string>).detail || 'No se pudo guardar el cambio en SQLite.';
-      window.alert(`Error de guardado: ${message}`);
+    const handlePlanSaved = () => {
+      setHasUnsavedPlanChanges(false);
+      void sqliteService.syncFromServer();
     };
-    window.addEventListener('plantrabajo:persistence-error', handlePersistenceError);
-    return () => window.removeEventListener('plantrabajo:persistence-error', handlePersistenceError);
+    window.addEventListener('plantrabajo:plan-saved', handlePlanSaved);
+    return () => window.removeEventListener('plantrabajo:plan-saved', handlePlanSaved);
   }, []);
 
   // Periodic refresh for notifications targeted strictly to this user
@@ -150,11 +149,7 @@ export default function App() {
 
   const handleUpdatePlan = (newPlan: PlanTrabajo) => {
     setCurrentPlan(newPlan);
-    void SharedStorage.saveCurrentPlan(newPlan).catch((error) => {
-      const message = error instanceof Error ? error.message : 'Error desconocido al guardar el borrador.';
-      console.error('[PlanTrabajo] No se pudo guardar el borrador en SQLite:', error);
-      window.dispatchEvent(new CustomEvent('plantrabajo:draft-save-error', { detail: message }));
-    });
+    setHasUnsavedPlanChanges(true);
   };
 
   const handleUpdateProjects = (newProjects: ProjectCatalogItem[]) => {
