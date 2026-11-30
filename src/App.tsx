@@ -62,6 +62,41 @@ export default function App() {
     }
   }, [isDarkMode]);
 
+  // Background polling: refresh shared server data without reloading the page.
+  useEffect(() => {
+    if (!currentUser) return;
+
+    let requestInProgress = false;
+    const sync = async () => {
+      if (document.visibilityState !== 'visible' || requestInProgress) return;
+      requestInProgress = true;
+      try {
+        await sqliteService.syncFromServer();
+      } finally {
+        requestInProgress = false;
+      }
+    };
+
+    void sync();
+    const timer = window.setInterval(() => void sync(), 5000);
+    window.addEventListener('focus', sync);
+    document.addEventListener('visibilitychange', sync);
+
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', sync);
+      document.removeEventListener('visibilitychange', sync);
+    };
+  }, [currentUser?.id]);
+
+  // Apply refreshed server data to top-level React state.
+  useEffect(() => {
+    return sqliteService.subscribe(() => {
+      setProjects(SharedStorage.getProjects());
+      setNotifications(SharedStorage.getNotificationsForUser(currentUser));
+    });
+  }, [currentUser?.id]);
+
   // Periodic refresh for notifications targeted strictly to this user
   useEffect(() => {
     const refreshNotifs = () => {
