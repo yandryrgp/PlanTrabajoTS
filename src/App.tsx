@@ -9,15 +9,16 @@ import { NotificationsModal } from './components/NotificationsModal';
 import { AuthModal } from './components/AuthModal';
 import { SharedStorage } from './services/sharedStorage';
 import { AuthService } from './services/authService';
+import { sqliteService } from './services/sqliteService';
 import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from './types';
 import { exportPlanToPdf } from './utils/pdfExporter';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
-    return AuthService.getCurrentUser() || AuthService.getUsers()[0];
+    return AuthService.getCurrentUser();
   });
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => !AuthService.getCurrentUser());
 
   const [activeProfile, setActiveProfile] = useState<'especialista' | 'jefe'>(() => {
     const user = AuthService.getCurrentUser();
@@ -106,7 +107,10 @@ export default function App() {
     setActiveProfile('especialista');
   };
 
-  const handleAuthSuccess = (user: UserAccount) => {
+  const handleAuthSuccess = async (user: UserAccount) => {
+    await sqliteService.syncFromServer();
+    setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
+    setProjects(SharedStorage.getProjects());
     setCurrentUser(user);
     setIsAuthModalOpen(false);
     setNotifications(SharedStorage.getNotificationsForUser(user));
