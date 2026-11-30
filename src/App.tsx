@@ -97,15 +97,35 @@ export default function App() {
   // cache as well; otherwise the UI keeps showing the stale initial plan even
   // though SQLite returned the saved draft successfully.
   useEffect(() => {
-    return sqliteService.subscribe(() => {
+    if (!currentUser) return;
+
+    let active = true;
+    const hydrateSpecialistPlan = () => {
+      if (!active) return;
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(currentUser));
-      if (currentUser?.role === 'especialista') {
+      if (currentUser.role === 'especialista') {
         setCurrentPlan((current) =>
           SharedStorage.getCurrentPlan(currentUser.name, current.mes)
         );
       }
+    };
+
+    // Subscribe BEFORE syncing. sharedStorage starts an async bootstrap during
+    // module initialization; it can finish before React installs its listener.
+    // In that case the old code missed the only emit and left the specialist
+    // viewing the demo/default plan instead of the SQLite draft.
+    const unsubscribe = sqliteService.subscribe(hydrateSpecialistPlan);
+    hydrateSpecialistPlan();
+
+    void sqliteService.syncFromServer().finally(() => {
+      hydrateSpecialistPlan();
     });
+
+    return () => {
+      active = false;
+      unsubscribe();
+    };
   }, [currentUser?.id, currentUser?.name, currentUser?.role]);
 
   // Surface persistence failures instead of silently presenting local-only changes as saved.
