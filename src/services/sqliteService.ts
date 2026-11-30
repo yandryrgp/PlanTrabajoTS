@@ -66,6 +66,9 @@ class SQLiteService {
       if (saved) {
         const parsed = JSON.parse(saved);
         this.cache = { ...this.cache, ...parsed };
+        // Planes siempre se obtienen del servidor SQLite, nunca del almacenamiento del navegador.
+        this.cache.drafts = [];
+        this.cache.sentPlans = [];
       }
     } catch {
       // ignore invalid cache
