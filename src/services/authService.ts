@@ -4,11 +4,7 @@ import { apiFetch, getAuthToken, saveAuthToken } from './apiClient';
 const USERS_STORAGE_KEY = 'plantrabajo_users';
 const CURRENT_USER_KEY = 'plantrabajo_current_user';
 
-const INITIAL_USERS: UserAccount[] = [
-  { id: 'u_carlos', name: 'Ing. Carlos Mendoza', email: 'carlos@empresa.cu', password: '', role: 'especialista', title: 'Especialista Principal en Desarrollo', department: 'Departamento de Tecnología e Innovación', createdAt: '2026-01-10T08:00:00.000Z' },
-  { id: 'u_ana', name: 'Lic. Ana Pérez', email: 'ana@empresa.cu', password: '', role: 'especialista', title: 'Especialista en Gestión de Procesos', department: 'Departamento de Calidad y Procesos', createdAt: '2026-01-15T09:00:00.000Z' },
-  { id: 'u_jefe', name: 'Ing. Roberto Gómez', email: 'jefe@empresa.cu', password: '', role: 'jefe', title: 'Jefe de Operaciones y Planificación', department: 'Dirección General de Operaciones', createdAt: '2026-01-01T08:00:00.000Z' }
-];
+const INITIAL_USERS: UserAccount[] = [];
 
 export const AuthService = {
   getUsers(): UserAccount[] {
