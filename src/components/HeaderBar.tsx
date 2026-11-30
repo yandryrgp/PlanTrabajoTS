@@ -1,7 +1,7 @@
 import React from 'react';
 import { 
   Briefcase, ShieldCheck, Folder, Command, Sun, Moon, 
-  Bell, Lock, Unlock, LogOut, User as UserIcon, LogIn, Database 
+  Bell, Lock, Unlock, LogOut, User as UserIcon, LogIn
 } from 'lucide-react';
 import { UserAccount } from '../types';
 
