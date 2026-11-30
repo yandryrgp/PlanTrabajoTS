@@ -207,12 +207,15 @@ async function initializeDatabase() {
   }
 }
 
-function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
+async function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
   if (!token) return res.status(401).json({ error: 'Autenticación requerida.' });
   try {
-    req.auth = jwt.verify(token, JWT_SECRET) as AuthPayload;
+    const payload = jwt.verify(token, JWT_SECRET) as AuthPayload;
+    const user = await db.get<any>('SELECT id,name,email,role FROM users WHERE id=?', payload.id);
+    if (!user) return res.status(401).json({ error: 'La cuenta ya no existe o fue desactivada.' });
+    req.auth = { id: user.id, name: user.name, email: user.email, role: user.role };
     return next();
   } catch {
     return res.status(401).json({ error: 'Sesión inválida o expirada.' });
@@ -559,6 +562,14 @@ async function startServer() {
     if (password.length < 8) return res.status(400).json({ error: 'La nueva contraseña debe tener al menos 8 caracteres.' });
     await db.run('UPDATE users SET password=?,must_change_password=0 WHERE id=?', bcrypt.hashSync(password, 12), req.auth!.id);
     return res.json({ ok: true });
+  });
+
+  app.use('/api', async (req: AuthRequest, res: Response, next: NextFunction) => {
+    const user = req.auth ? await db.get<any>('SELECT must_change_password FROM users WHERE id=?', req.auth.id) : null;
+    if (Number(user?.must_change_password) === 1) {
+      return res.status(403).json({ error: 'Debe cambiar la contraseña inicial antes de utilizar el sistema.', mustChangePassword: true });
+    }
+    return next();
   });
 
   app.post('/api/users', allowRoles('jefe'), async (req: AuthRequest, res) => {
