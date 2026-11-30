@@ -32,6 +32,28 @@ let db: Database;
  * The sqlite package shares one connection across HTTP requests. Keep each
  * BEGIN/COMMIT sequence exclusive so concurrent requests cannot nest it.
  */
+let apiRequestTail: Promise<void> = Promise.resolve();
+
+/**
+ * All API handlers share one sqlite3 connection. Serialize API requests so
+ * reads/writes cannot interleave with an open transaction on that connection.
+ */
+async function serializeApiRequests(_req: Request, res: Response, next: NextFunction) {
+  const previous = apiRequestTail;
+  let release!: () => void;
+  apiRequestTail = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+  let released = false;
+  const finish = () => {
+    if (released) return;
+    released = true;
+    release();
+  };
+  res.once('finish', finish);
+  res.once('close', finish);
+  next();
+}
+
 let transactionTail: Promise<void> = Promise.resolve();
 
 async function withTransaction<T>(operation: () => Promise<T>): Promise<T> {
@@ -396,6 +418,7 @@ async function startServer() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '2mb' }));
+  app.use('/api', serializeApiRequests);
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, database: path.basename(DB_PATH) }));
 
