@@ -22,7 +22,7 @@ Push API no funciona desde un origen HTTP basado en una IP LAN. Usa un certifica
 mkcert -install
 mkcert -cert-file certs/plantrabajo-cert.pem -key-file certs/plantrabajo-key.pem 192.168.1.100 plantrabajo.home.arpa localhost 127.0.0.1
 ```
-Sustituye la IP por la IP fija/reservada del servidor. Configura `plantrabajo.home.arpa` para resolver a esa IP en la red (DNS local o archivo hosts de cada equipo). En cada PC Windows cliente ejecuta `mkcert -install` con la misma CA local. Para Android, consulta la ruta con `mkcert -CAROOT`, copia únicamente `rootCA.pem` al teléfono e instálalo desde Ajustes > Seguridad > Cifrado y credenciales > Instalar un certificado > Certificado de CA. No copies `rootCA-key.pem` ni la clave TLS privada. Protege ambas claves privadas.
+Sustituye la IP por la IP fija/reservada del servidor. Configura `plantrabajo.home.arpa` para resolver a esa IP en la red (DNS local o archivo hosts de cada equipo). En el servidor, ejecuta `mkcert -CAROOT` para localizar la CA. En cada PC Windows cliente, importa únicamente `rootCA.pem` mediante `certmgr.msc` > Entidades de certificación raíz de confianza > Certificados > Importar. En Android, copia únicamente `rootCA.pem` al teléfono e instálalo desde Ajustes > Seguridad > Cifrado y credenciales > Instalar un certificado > Certificado de CA. No copies `rootCA-key.pem` ni la clave TLS privada. La CA raíz privada debe permanecer protegida en el servidor.
 
 ## 3. Instalar y ejecutar
 ```powershell
