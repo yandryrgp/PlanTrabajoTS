@@ -300,7 +300,7 @@ async function startServer() {
     const password = String(req.body?.password || '');
     if (!identifier || !password) return res.status(400).json({ error: 'Indique usuario y contraseña.' });
     const user = await db.get<any>(
-      'SELECT * FROM users WHERE lower(email)=? OR lower(name)=? LIMIT 1', identifier, identifier,
+      'SELECT * FROM users WHERE lower(email)=? OR lower(name)=? OR (?=\'jefe\' AND role=\'jefe\') LIMIT 1', identifier, identifier, identifier,
     );
     if (!user || !bcrypt.compareSync(password, user.password)) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
