@@ -374,18 +374,39 @@ async function submitPlan(req: AuthRequest, res: Response) {
     sentPlanId = `sent_${randomUUID()}`;
 
     if (draft) {
-      // Promote the existing draft instead of inserting a second copy of its tasks.
-      await db.run('UPDATE tasks SET visiblejefe=1 WHERE plan_id=?', draftId);
+      // Create the submitted plan, then move the existing task rows to it.
+      // This preserves task IDs and prevents draft/submission duplicates.
       await db.run(
-        `UPDATE plans SET id=?,schema_version=?,status='Enviado',is_sent_to_boss=1,
-         version=?,sent_at=?,updated_at=? WHERE id=?`,
-        sentPlanId, Number(plan.schemaVersion || 1), version, timestamp, timestamp, draftId,
+        `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
+         VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
+        sentPlanId, user.name, month, Number(plan.schemaVersion || 1), version, timestamp, draft.created_at || timestamp, timestamp,
       );
-      // Keep the persisted task rows and IDs; only update their owning plan.
+      const incomingIds = new Set<string>(plan.tareas.map((task: any) => String(task.id || '')).filter(Boolean));
+      const existingTasks = await db.all<any>('SELECT id FROM tasks WHERE plan_id=?', draftId);
+      for (const task of plan.tareas) {
+        const taskId = String(task.id || '');
+        const existing = taskId
+          ? await db.get<any>('SELECT id FROM tasks WHERE id=? AND plan_id=?', taskId, draftId)
+          : null;
+        if (existing) {
+          await db.run(
+            `UPDATE tasks SET no=?,especialista=?,proyecto=?,tarea=?,dia=?,dependencia=?,assigned_task_id=?,visiblejefe=1
+             WHERE id=? AND plan_id=?`,
+            plan.tareas.indexOf(task) + 1, user.name, String(task.proyecto || ''), String(task.tarea || ''),
+            String(task.dia || ''), String(task.dependencia || 'Ninguna'), task.assignedTaskId || null,
+            taskId, draftId,
+          );
+        } else {
+          await insertTasks(draftId, user.name, [task], 1);
+        }
+      }
+      for (const existing of existingTasks) {
+        if (!incomingIds.has(String(existing.id))) {
+          await db.run('DELETE FROM tasks WHERE id=? AND plan_id=?', existing.id, draftId);
+        }
+      }
       await db.run('UPDATE tasks SET plan_id=? WHERE plan_id=?', sentPlanId, draftId);
-      // The submitted payload is the authoritative final state; replace rows in-place transactionally.
-      await db.run('DELETE FROM tasks WHERE plan_id=?', sentPlanId);
-      await insertTasks(sentPlanId, user.name, plan.tareas, 1);
+      await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=0', draftId);
     } else {
       await db.run(
         `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
