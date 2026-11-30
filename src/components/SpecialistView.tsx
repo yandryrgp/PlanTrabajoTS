@@ -12,6 +12,7 @@ import { SharedStorage } from '../services/sharedStorage';
 import { sqliteService } from '../services/sqliteService';
 import { ProjectManagerModal } from './ProjectManagerModal';
 import { TaskEditorModal } from './TaskEditorModal';
+import { parseDocxPlan } from '../utils/docxParser';
 
 interface SpecialistViewProps {
   plan: PlanTrabajo;
@@ -322,6 +323,41 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
           alert('Error al parsear el archivo JSON.');
         }
       };
+    }
+  };
+
+  const handleOpenDocx = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = await parseDocxPlan(file);
+      if (parsed && parsed.tareas && parsed.tareas.length > 0) {
+        pushHistory(plan);
+        // Ensure projects in parsed plan exist in catalog
+        const missing = parsed.tareas.filter(
+          t => !projects.some(p => p.name.toLowerCase() === t.proyecto.toLowerCase())
+        );
+        if (missing.length > 0) {
+          const newProjs = Array.from(new Set(missing.map(m => m.proyecto))).map((name, idx) => ({
+            id: 'p_docx_' + Date.now() + '_' + idx,
+            name,
+          }));
+          onUpdateProjects([...projects, ...newProjs]);
+        }
+        updatePlan({
+          ...plan,
+          mes: parsed.mes || plan.mes,
+          especialista: currentUser?.name || parsed.especialista || plan.especialista,
+          tareas: parsed.tareas,
+        });
+        alert(`¡Plan importado con éxito desde Word! Se cargaron ${parsed.tareas.length} tareas.`);
+      } else {
+        alert('No se pudieron extraer tareas del documento Word. Verifique que contenga la estructura y tabla de tareas.');
+      }
+    } catch (err) {
+      alert('Error al procesar el archivo Word (.docx): ' + (err instanceof Error ? err.message : 'Error desconocido'));
+    } finally {
+      e.target.value = '';
     }
   };
 
@@ -698,6 +734,15 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
             >
               <Upload className="w-4 h-4" />
               <input type="file" accept=".json" onChange={handleOpenJson} className="hidden" />
+            </label>
+
+            <label
+              className="p-1.5 hover:bg-white dark:hover:bg-slate-700 text-emerald-600 dark:text-emerald-400 rounded-lg cursor-pointer transition-colors"
+              title="Importar desde documento Word (.docx)"
+              aria-label="Importar desde Word .docx"
+            >
+              <FileText className="w-4 h-4" />
+              <input type="file" accept=".docx" onChange={handleOpenDocx} className="hidden" />
             </label>
 
             <button
