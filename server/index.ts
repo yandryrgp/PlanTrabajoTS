@@ -91,7 +91,7 @@ async function initializeDatabase() {
     }
   } else {
     // Migrate existing sql.js database passwords from plain text to bcrypt hashes.
-    const users = await db.all<any[]>('SELECT id,password FROM users');
+    const users = await db.all<any>('SELECT id,password FROM users');
     for (const user of users) {
       if (!/^\$2[aby]\$/.test(user.password || '')) {
         await db.run('UPDATE users SET password = ? WHERE id = ?', bcrypt.hashSync(String(user.password || ''), 12), user.id);
@@ -142,7 +142,7 @@ function allowRoles(...roles: Role[]) {
 }
 
 async function getTasks(planId: string) {
-  const rows = await db.all<any[]>('SELECT * FROM tasks WHERE plan_id = ? ORDER BY no ASC', planId);
+  const rows = await db.all<any>('SELECT * FROM tasks WHERE plan_id = ? ORDER BY no ASC', planId);
   return rows.map((r) => ({
     id: r.id, no: r.no, especialista: r.especialista, proyecto: r.proyecto,
     tarea: r.tarea, dia: r.dia, dependencia: r.dependencia || 'Ninguna',
@@ -151,7 +151,7 @@ async function getTasks(planId: string) {
 }
 
 async function getReviews(planId: string) {
-  const rows = await db.all<any[]>('SELECT * FROM plan_reviews WHERE plan_id = ? ORDER BY date ASC', planId);
+  const rows = await db.all<any>('SELECT * FROM plan_reviews WHERE plan_id = ? ORDER BY date ASC', planId);
   return rows.map((r) => ({
     id: r.id, author: r.author, date: r.date, text: r.comment,
     statusChange: r.status_change || undefined,
@@ -262,18 +262,18 @@ async function getBootstrap(req: AuthRequest) {
   const directives = await db.all(`SELECT id,title,content,date,priority,active FROM directives WHERE active=1 ORDER BY date DESC`);
   const assignedTasks = await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks ORDER BY created_at DESC`);
   const templateTasks = await db.all(`SELECT id,proyecto,tarea,dia,dependencia FROM template_tasks`);
-  const notifications = await db.all<any[]>(
+  const notifications = await db.all<any>(
     `SELECT id,title,message,date,is_read AS isRead,type,target_role AS targetRole,target_user AS targetUser
      FROM notifications WHERE target_role IN (?, 'all') AND (target_user IS NULL OR target_user IN (?,?))
      ORDER BY date DESC LIMIT 100`,
     user.role, user.name, user.email,
   );
   const planRows = user.role === 'jefe'
-    ? await db.all<any[]>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`)
-    : await db.all<any[]>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`, user.name);
+    ? await db.all<any>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`)
+    : await db.all<any>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`, user.name);
   const sentPlans = await Promise.all(planRows.map(mapPlan));
   const drafts = user.role === 'especialista'
-    ? await db.all<any[]>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=0 ORDER BY updated_at DESC`, user.name)
+    ? await db.all<any>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=0 ORDER BY updated_at DESC`, user.name)
     : [];
   const mappedDrafts = await Promise.all(drafts.map(async (row) => ({
     schemaVersion: Number(row.schema_version || 1), mes: row.month, especialista: row.specialist_name,
@@ -357,7 +357,7 @@ async function startServer() {
   });
 
   app.get('/api/plans/submitted', allowRoles('jefe'), async (_req, res) => {
-    const rows = await db.all<any[]>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`);
+    const rows = await db.all<any>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`);
     return res.json(await Promise.all(rows.map(mapPlan)));
   });
 
@@ -379,7 +379,7 @@ async function startServer() {
       ? await db.get<any>('SELECT * FROM plans WHERE id=? AND is_sent_to_boss=1', planId)
       : null;
     if (!row && fileName) {
-      const candidates = await db.all<any[]>('SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC');
+      const candidates = await db.all<any>('SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC');
       for (const candidate of candidates) {
         const mapped = await mapPlan(candidate);
         if (mapped.fileName === fileName) { row = candidate; break; }
