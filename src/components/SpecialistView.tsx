@@ -49,6 +49,15 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const [isSendingPlan, setIsSendingPlan] = useState(false);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
 
+  useEffect(() => {
+    const handleDraftSaveError = (event: Event) => {
+      const detail = (event as CustomEvent<string>).detail;
+      setAutosaveNotice(`Error al guardar el borrador en el servidor: ${detail || 'Error desconocido.'}`);
+    };
+    window.addEventListener('plantrabajo:draft-save-error', handleDraftSaveError);
+    return () => window.removeEventListener('plantrabajo:draft-save-error', handleDraftSaveError);
+  }, []);
+
   // Directives and Assigned Tasks
   const [directives, setDirectives] = useState<BossDirective[]>([]);
   const [showDirectives, setShowDirectives] = useState(true);
