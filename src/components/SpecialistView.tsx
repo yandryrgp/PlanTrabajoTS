@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
   Plus, FileSpreadsheet, Download, Upload, Send, FolderKanban, 
   Sparkles, Undo2, ArrowUp, ArrowDown, Edit2, Copy, Trash2, 
@@ -32,6 +32,15 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   currentUser,
   onSwitchUser
 }) => {
+  const planRef = useRef(plan);
+  planRef.current = plan;
+  const onUpdatePlanRef = useRef(onUpdatePlan);
+  onUpdatePlanRef.current = onUpdatePlan;
+  const updatePlan = (nextPlan: PlanTrabajo) => {
+    planRef.current = nextPlan;
+    onUpdatePlanRef.current(nextPlan);
+  };
+
   const [history, setHistory] = useState<PlanTrabajo[]>([]);
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
   const [isTaskEditorOpen, setIsTaskEditorOpen] = useState(false);
@@ -58,7 +67,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     }
     const previous = history[0];
     setHistory(prev => prev.slice(1));
-    onUpdatePlan(previous);
+    updatePlan(previous);
     setAutosaveNotice('Deshacer aplicado con éxito.');
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
@@ -68,15 +77,20 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     setDirectives(SharedStorage.getDirectives().filter(d => d.active));
     setAssignedTasks(SharedStorage.getAssignedTasks());
 
-    // Also check if boss reviewed our plan in sent storage
+    // Always merge review metadata into the latest plan, never into a stale
+    // plan captured by the polling subscription (which could erase edited tasks).
+    const currentPlan = planRef.current;
     const sentList = SharedStorage.getSentPlans();
     const mySentPlan = sentList.find(
-      sp => sp.sentBy.toLowerCase() === plan.especialista.toLowerCase() &&
-            sp.plan.mes.toLowerCase() === plan.mes.toLowerCase()
+      sp => sp.sentBy.toLowerCase() === currentPlan.especialista.toLowerCase() &&
+            sp.plan.mes.toLowerCase() === currentPlan.mes.toLowerCase()
     );
-    if (mySentPlan && (mySentPlan.status !== plan.status || (mySentPlan.comments?.length || 0) !== (plan.comments?.length || 0))) {
-      onUpdatePlan({
-        ...plan,
+    if (mySentPlan && (
+      mySentPlan.status !== currentPlan.status ||
+      (mySentPlan.comments?.length || 0) !== (currentPlan.comments?.length || 0)
+    )) {
+      updatePlan({
+        ...currentPlan,
         status: mySentPlan.status,
         comments: mySentPlan.comments
       });
@@ -107,7 +121,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     if (saved && (Date.now() - saved.timestamp < 3600000 * 2)) {
       const shouldRestore = window.confirm(`Se encontró un autoguardado reciente de "${saved.plan.mes}" (${saved.plan.especialista}). ¿Desea recuperarlo?`);
       if (shouldRestore) {
-        onUpdatePlan(saved.plan);
+        updatePlan(saved.plan);
       } else {
         SharedStorage.clearAutosave();
       }
@@ -116,7 +130,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
 
   const handleHeaderChange = (field: 'mes' | 'especialista', val: string) => {
     pushHistory(plan);
-    onUpdatePlan({ ...plan, [field]: val });
+    updatePlan({ ...plan, [field]: val });
   };
 
   // Task operations
@@ -136,7 +150,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     }
 
     updatedTareas = updatedTareas.map((t, idx) => ({ ...t, no: idx + 1 }));
-    onUpdatePlan({ ...plan, tareas: updatedTareas });
+    updatePlan({ ...plan, tareas: updatedTareas });
     setEditingTask(null);
   };
 
@@ -154,14 +168,14 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       no: plan.tareas.length + 1
     };
     const updatedTareas = [...plan.tareas, newTask].map((t, idx) => ({ ...t, no: idx + 1 }));
-    onUpdatePlan({ ...plan, tareas: updatedTareas });
+    updatePlan({ ...plan, tareas: updatedTareas });
   };
 
   const handleDeleteTask = (id: string) => {
     if (!window.confirm('¿Está seguro de eliminar esta tarea?')) return;
     pushHistory(plan);
     const updatedTareas = plan.tareas.filter(t => t.id !== id).map((t, idx) => ({ ...t, no: idx + 1 }));
-    onUpdatePlan({ ...plan, tareas: updatedTareas });
+    updatePlan({ ...plan, tareas: updatedTareas });
   };
 
   const handleMoveTask = (index: number, direction: 'up' | 'down') => {
@@ -173,7 +187,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     copy[index] = copy[targetIdx];
     copy[targetIdx] = temp;
     const renumbered = copy.map((t, idx) => ({ ...t, no: idx + 1 }));
-    onUpdatePlan({ ...plan, tareas: renumbered });
+    updatePlan({ ...plan, tareas: renumbered });
   };
 
   // Template insertion: Uses the Boss's configured template!
@@ -200,7 +214,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       dependencia: item.dependencia || 'Ninguna'
     }));
 
-    onUpdatePlan({ ...plan, tareas: [...plan.tareas, ...newItems] });
+    updatePlan({ ...plan, tareas: [...plan.tareas, ...newItems] });
     setAutosaveNotice(`¡Plantilla de ${bossTemplate.length} tareas institucionales insertada!`);
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
@@ -219,7 +233,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       return { ...t, especialista: esp, proyecto: proj };
     });
 
-    onUpdatePlan({ ...plan, tareas: updated });
+    updatePlan({ ...plan, tareas: updated });
     setAutosaveNotice('Autocompletado aplicado correctamente.');
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
@@ -231,20 +245,23 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   );
 
   const pendingAssignedTasks = myAssignedTasks.filter(
-    at => !plan.tareas.some(t => t.tarea === at.tarea || t.assignedTaskId === at.id)
+    at => !plan.tareas.some(t => t.assignedTaskId === at.id)
   );
 
   const handleImportAssignedTask = (task: AssignedTask) => {
-    pushHistory(plan);
-    // Ensure project exists
+    const currentPlan = planRef.current;
+    // Repeated clicks or polling must never import the same assignment twice.
+    if (currentPlan.tareas.some(item => item.assignedTaskId === task.id)) return;
+    pushHistory(currentPlan);
+
     if (!projects.some(p => p.name.toLowerCase() === task.proyecto.toLowerCase())) {
       onUpdateProjects([...projects, { id: 'p_' + Date.now(), name: task.proyecto }]);
     }
 
     const newTask: TareaItem = {
       id: 't_' + Date.now() + Math.random().toString(36).substr(2, 4),
-      no: plan.tareas.length + 1,
-      especialista: plan.especialista,
+      no: currentPlan.tareas.length + 1,
+      especialista: currentPlan.especialista,
       proyecto: task.proyecto,
       tarea: task.tarea,
       dia: task.dia,
@@ -252,17 +269,25 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       assignedTaskId: task.id
     };
 
-    onUpdatePlan({ ...plan, tareas: [...plan.tareas, newTask] });
+    updatePlan({ ...currentPlan, tareas: [...currentPlan.tareas, newTask] });
     setAutosaveNotice(`Tarea asignada "${task.tarea}" incorporada al plan.`);
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
 
   const handleImportAllAssigned = () => {
-    pushHistory(plan);
-    const newItems: TareaItem[] = pendingAssignedTasks.map((task, idx) => ({
+    const currentPlan = planRef.current;
+    const currentPending = assignedTasks.filter(task =>
+      (task.targetSpecialist === 'ALL' ||
+        task.targetSpecialist.toLowerCase() === currentPlan.especialista.toLowerCase()) &&
+      !currentPlan.tareas.some(item => item.assignedTaskId === task.id)
+    );
+    if (currentPending.length === 0) return;
+
+    pushHistory(currentPlan);
+    const newItems: TareaItem[] = currentPending.map((task, idx) => ({
       id: 't_' + Date.now() + '_' + idx,
-      no: plan.tareas.length + idx + 1,
-      especialista: plan.especialista,
+      no: currentPlan.tareas.length + idx + 1,
+      especialista: currentPlan.especialista,
       proyecto: task.proyecto,
       tarea: task.tarea,
       dia: task.dia,
@@ -270,8 +295,8 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       assignedTaskId: task.id
     }));
 
-    onUpdatePlan({ ...plan, tareas: [...plan.tareas, ...newItems] });
-    setAutosaveNotice(`¡${pendingAssignedTasks.length} tareas asignadas incorporadas al plan!`);
+    updatePlan({ ...currentPlan, tareas: [...currentPlan.tareas, ...newItems] });
+    setAutosaveNotice(`¡${currentPending.length} tareas asignadas incorporadas al plan!`);
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
 
@@ -287,7 +312,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       status: undefined,
       comments: []
     };
-    onUpdatePlan(newPlan);
+    updatePlan(newPlan);
   };
 
   const handleSaveJson = () => {
@@ -310,7 +335,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
           const parsed = JSON.parse(event.target?.result as string);
           if (parsed && parsed.tareas && Array.isArray(parsed.tareas)) {
             pushHistory(plan);
-            onUpdatePlan(parsed);
+            updatePlan(parsed);
             alert('Plan abierto y cargado con éxito.');
           } else {
             alert('El archivo JSON no tiene el formato válido de PlanTrabajo.');
@@ -338,7 +363,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     setSendStatusMsg(null);
     try {
       const sent = await SharedStorage.sendPlanToSharedFolder(plan);
-      onUpdatePlan({ ...plan, status: 'Enviado' });
+      updatePlan({ ...plan, status: 'Enviado' });
       setSendStatusMsg({
         type: 'success',
         text: `El servidor confirmó el registro del plan v${sent.version}. Ya está disponible para la Jefatura.`
