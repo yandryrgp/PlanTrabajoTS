@@ -2,10 +2,10 @@ import React from 'react';
 import { ClipboardList, Users, Send, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
 
 interface WelcomePageProps {
-  onCreateAccount: () => void;
+  onLogin: () => void;
 }
 
-export const WelcomePage: React.FC<WelcomePageProps> = ({ onCreateAccount }) => (
+export const WelcomePage: React.FC<WelcomePageProps> = ({ onLogin }) => (
   <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-5 py-12">
     <div className="w-full max-w-5xl">
       <div className="flex justify-center mb-10">
@@ -47,10 +47,10 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({ onCreateAccount }) => 
       </section>
 
       <div className="text-center">
-        <button onClick={onCreateAccount} className="inline-flex items-center justify-center gap-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-7 py-3.5 shadow-lg shadow-emerald-950/40 transition-colors">
-          Crear la primera cuenta <ArrowRight className="w-5 h-5" />
+        <button onClick={onLogin} className="inline-flex items-center justify-center gap-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-7 py-3.5 shadow-lg shadow-emerald-950/40 transition-colors">
+          Iniciar sesión <ArrowRight className="w-5 h-5" />
         </button>
-        <p className="mt-4 text-xs text-slate-500 flex items-center justify-center gap-2"><CheckCircle2 className="w-4 h-4" /> El espacio de trabajo todavía no tiene usuarios registrados.</p>
+        <p className="mt-4 text-xs text-slate-500">Accede con tu cuenta para consultar y gestionar los planes de trabajo.</p>
       </div>
       <footer className="mt-12 text-center text-xs text-slate-600">PlanTrabajo · Gestión y supervisión de planes de trabajo</footer>
     </div>
