@@ -54,7 +54,7 @@ export const BossView: React.FC<BossViewProps> = ({
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
   const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
   const [newUserName, setNewUserName] = useState('');
-  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserUsername, setNewUserUsername] = useState('')
   const [newUserRole, setNewUserRole] = useState<'jefe' | 'especialista'>('jefe');
   const [newUserPassword, setNewUserPassword] = useState('');
   const [newUserError, setNewUserError] = useState('');
@@ -192,7 +192,7 @@ export const BossView: React.FC<BossViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: newUserName, email: newUserEmail, role: newUserRole,
+          name: newUserName, username: newUserUsername, role: newUserRole,
           password: newUserRole === 'jefe' ? 'jefe' : newUserPassword,
         }),
       });
@@ -200,7 +200,7 @@ export const BossView: React.FC<BossViewProps> = ({
       if (!response.ok) throw new Error(result.error || 'No se pudo crear la cuenta.');
       await sqliteService.syncFromServer();
       setIsCreateUserOpen(false);
-      setNewUserName(''); setNewUserEmail(''); setNewUserPassword('');
+      setNewUserName(''); setNewUserUsername(''); setNewUserPassword('');
       setNoticeMsg({ type: 'success', text: newUserRole === 'jefe'
         ? 'Cuenta de Jefatura creada. Contraseña inicial: jefe. Deberá cambiarla al iniciar sesión.'
         : 'Cuenta de Especialista creada correctamente.' });
@@ -675,7 +675,7 @@ export const BossView: React.FC<BossViewProps> = ({
             </div>
             {newUserError && <p className="text-xs rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 p-3">{newUserError}</p>}
             <input required value={newUserName} onChange={e => setNewUserName(e.target.value)} placeholder="Nombre completo" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
-            <input required type="email" value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} placeholder="Correo institucional" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+            <input required minLength={3} maxLength={32} pattern="[A-Za-z0-9._-]+" value={newUserUsername} onChange={e => setNewUserUsername(e.target.value)} placeholder="Nombre de usuario" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
             <select value={newUserRole} onChange={e => setNewUserRole(e.target.value as 'jefe' | 'especialista')} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm">
               <option value="jefe">Jefe / Supervisor</option>
               <option value="especialista">Especialista</option>
