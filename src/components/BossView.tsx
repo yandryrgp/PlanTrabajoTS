@@ -13,6 +13,7 @@ import { exportPlanToPdf } from '../utils/pdfExporter';
 import { BossDashboardView } from './BossDashboardView';
 import { BossAnalyticsView } from './BossAnalyticsView';
 import { BossSecuritySettingsModal } from './BossSecuritySettingsModal';
+import { apiFetch } from '../services/apiClient';
 
 interface BossViewProps {
   sharedFolderPath: string;
@@ -51,6 +52,13 @@ export const BossView: React.FC<BossViewProps> = ({
 
   // Modals & UI States
   const [isSecurityModalOpen, setIsSecurityModalOpen] = useState(false);
+  const [isCreateUserOpen, setIsCreateUserOpen] = useState(false);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserEmail, setNewUserEmail] = useState('');
+  const [newUserRole, setNewUserRole] = useState<'jefe' | 'especialista'>('jefe');
+  const [newUserPassword, setNewUserPassword] = useState('');
+  const [newUserError, setNewUserError] = useState('');
+  const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [noticeMsg, setNoticeMsg] = useState<{ type: 'success' | 'warn'; text: string } | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -175,6 +183,35 @@ export const BossView: React.FC<BossViewProps> = ({
     setTimeout(() => setNoticeMsg(null), 4000);
   };
 
+  const handleCreateUser = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setNewUserError('');
+    setIsCreatingUser(true);
+    try {
+      const response = await apiFetch('/api/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: newUserName, email: newUserEmail, role: newUserRole,
+          password: newUserRole === 'jefe' ? 'jefe' : newUserPassword,
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'No se pudo crear la cuenta.');
+      await sqliteService.syncFromServer();
+      setIsCreateUserOpen(false);
+      setNewUserName(''); setNewUserEmail(''); setNewUserPassword('');
+      setNoticeMsg({ type: 'success', text: newUserRole === 'jefe'
+        ? 'Cuenta de Jefatura creada. Contraseña inicial: jefe. Deberá cambiarla al iniciar sesión.'
+        : 'Cuenta de Especialista creada correctamente.' });
+      setTimeout(() => setNoticeMsg(null), 6000);
+    } catch (error) {
+      setNewUserError(error instanceof Error ? error.message : 'Error al crear la cuenta.');
+    } finally {
+      setIsCreatingUser(false);
+    }
+  };
+
   const getStatusBadge = (st?: PlanStatus) => {
     switch (st) {
       case 'Aprobado':
@@ -220,6 +257,13 @@ export const BossView: React.FC<BossViewProps> = ({
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin' : ''}`} />
               Actualizar
+            </button>
+
+            <button
+              onClick={() => { setNewUserError(''); setIsCreateUserOpen(true); }}
+              className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl flex items-center gap-2 border border-indigo-500 transition-colors"
+            >
+              <User className="w-3.5 h-3.5" /> Crear usuario
             </button>
 
             <button
@@ -620,6 +664,33 @@ export const BossView: React.FC<BossViewProps> = ({
       {/* TAB 3: ANALÍTICA Y ESTADÍSTICAS */}
       {activeTab === 'analytics' && (
         <BossAnalyticsView plans={sentPlans} />
+      )}
+
+      {isCreateUserOpen && (
+        <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+          <form onSubmit={handleCreateUser} className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-6 shadow-2xl space-y-4">
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">Crear cuenta</h3>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Las nuevas cuentas de Jefatura deberán cambiar su contraseña inicial.</p>
+            </div>
+            {newUserError && <p className="text-xs rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 p-3">{newUserError}</p>}
+            <input required value={newUserName} onChange={e => setNewUserName(e.target.value)} placeholder="Nombre completo" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+            <input required type="email" value={newUserEmail} onChange={e => setNewUserEmail(e.target.value)} placeholder="Correo institucional" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+            <select value={newUserRole} onChange={e => setNewUserRole(e.target.value as 'jefe' | 'especialista')} className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm">
+              <option value="jefe">Jefe / Supervisor</option>
+              <option value="especialista">Especialista</option>
+            </select>
+            {newUserRole === 'jefe' ? (
+              <p className="rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 p-3 text-xs text-amber-800 dark:text-amber-300">Contraseña inicial: <strong>jefe</strong>. Se exigirá cambiarla en el primer acceso.</p>
+            ) : (
+              <input required minLength={8} type="password" value={newUserPassword} onChange={e => setNewUserPassword(e.target.value)} placeholder="Contraseña inicial (mínimo 8 caracteres)" className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 px-3 py-2 text-sm" />
+            )}
+            <div className="flex justify-end gap-2">
+              <button type="button" onClick={() => setIsCreateUserOpen(false)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs">Cancelar</button>
+              <button type="submit" disabled={isCreatingUser} className="rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60">{isCreatingUser ? 'Creando...' : 'Crear cuenta'}</button>
+            </div>
+          </form>
+        </div>
       )}
 
       {/* Security Settings Modal */}
