@@ -9,7 +9,9 @@ export const WelcomePage: React.FC<WelcomePageProps> = ({ onCreateAccount }) => 
   <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-5 py-12">
     <div className="w-full max-w-5xl">
       <div className="flex justify-center mb-10">
-        <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-full max-w-[650px] h-auto" />
+        <div className="inline-block rounded-2xl bg-white px-5 py-3 shadow-xl">
+          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-full max-w-[650px] h-auto" />
+        </div>
       </div>
 
       <section className="text-center max-w-3xl mx-auto mb-10">
