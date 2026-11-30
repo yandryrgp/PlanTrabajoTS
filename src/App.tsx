@@ -86,7 +86,7 @@ export default function App() {
         if (!active) return;
         const hasUsers = Number(status.userCount || 0) > 0;
         setRegistrationStatus(hasUsers ? 'has-users' : 'empty');
-        setIsAuthModalOpen(hasUsers);
+        setIsAuthModalOpen(false);
       })
       .catch(() => {
         if (!active) return;
