@@ -61,14 +61,16 @@ export const BrowserNotificationControls: React.FC<Props> = ({
   const seenIds = useRef<Set<string> | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
 
-  const [pushStatus, setPushStatus] = useState('Comprobando Push...');
+  const [pushStatus, setPushStatus] = useState('Comprobando notificaciones...');
   const [pushConfig, setPushConfig] = useState<PushConfig | null>(null);
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
+  const [isTestingOs, setIsTestingOs] = useState(false);
   const [certHintNeeded, setCertHintNeeded] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
 
   const isSecure = typeof window !== 'undefined' && window.isSecureContext;
+  const isInIframe = typeof window !== 'undefined' && window.self !== window.top;
   const supportsPush = typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window;
 
   useEffect(() => {
@@ -92,6 +94,32 @@ export const BrowserNotificationControls: React.FC<Props> = ({
     };
   }, []);
 
+  const showNativeOsNotification = async (title: string, body: string, tag?: string) => {
+    const options: NotificationOptions & { renotify?: boolean; vibrate?: number[]; timestamp?: number } = {
+      body,
+      icon: '/pwa-icon-192.png',
+      badge: '/pwa-badge-96.png',
+      tag: tag || `plantrabajo-${Date.now()}`,
+      renotify: true,
+      vibrate: [200, 100, 200],
+      silent: false,
+      timestamp: Date.now(),
+      requireInteraction: false,
+      data: { url: '/' },
+    };
+
+    if ('serviceWorker' in navigator) {
+      const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+      if (registration) {
+        await registration.showNotification(title, options);
+        return;
+      }
+    }
+    if ('Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, options);
+    }
+  };
+
   useEffect(() => {
     const current = notifications.filter(item => !item.read);
     if (seenIds.current === null) {
@@ -104,24 +132,8 @@ export const BrowserNotificationControls: React.FC<Props> = ({
     if (!fresh.length) return;
 
     for (const item of fresh) {
-      if (isSecure && permission === 'granted' && !isSubscribed && 'serviceWorker' in navigator) {
-        const notificationOptions: NotificationOptions & { renotify?: boolean; timestamp?: number } = {
-          body: item.message,
-          icon: '/pwa-icon.svg',
-          badge: '/pwa-icon.svg',
-          tag: item.id,
-          renotify: true,
-          silent: false,
-          timestamp: Date.now(),
-          requireInteraction: false,
-          data: { url: '/' },
-        };
-        void navigator.serviceWorker.getRegistration('/sw.js').then(registration => {
-          if (registration) {
-            return registration.showNotification(item.title, notificationOptions);
-          }
-          return undefined;
-        }).catch(() => undefined);
+      if (isSecure && permission === 'granted' && !isSubscribed) {
+        void showNativeOsNotification(item.title, item.message, item.id).catch(() => undefined);
       }
       if (soundEnabled) playAlert();
     }
@@ -146,7 +158,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
   const registerPushSubscription = async (existingConfig?: PushConfig) => {
     if (!window.isSecureContext) {
       setIsSubscribed(false);
-      setPushStatus('Requiere HTTPS para Push');
+      setPushStatus('Requiere HTTPS para notificaciones en Windows/Android');
       return false;
     }
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -189,7 +201,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
     }
     setCertHintNeeded(false);
     setIsSubscribed(true);
-    setPushStatus('Suscripción Push activa');
+    setPushStatus('Notificaciones Windows/Android activas');
     return true;
   };
 
@@ -205,7 +217,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
         setPushConfig(config);
         if (!window.isSecureContext) {
           setIsSubscribed(false);
-          setPushStatus('Requiere HTTPS para Push');
+          setPushStatus('Requiere HTTPS para Windows/Android');
           return;
         }
         if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
@@ -222,10 +234,14 @@ export const BrowserNotificationControls: React.FC<Props> = ({
           await registerPushSubscription(config);
         } else if (currentPerm === 'denied') {
           setIsSubscribed(false);
-          setPushStatus('Permiso de notificaciones bloqueado');
+          setPushStatus(
+            isInIframe
+              ? 'Permiso bloqueado (abre en pestaña nueva de Windows/Android)'
+              : 'Permiso bloqueado en Windows/Android'
+          );
         } else {
           setIsSubscribed(false);
-          setPushStatus('Listo para suscribirse a Push');
+          setPushStatus('Listo para activar en Windows/Android');
         }
       })
       .catch(() => {
@@ -279,7 +295,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
 
   const subscribeToPush = async () => {
     if (!window.isSecureContext) {
-      setPushStatus('Requiere HTTPS para Push');
+      setPushStatus('Requiere HTTPS para Windows/Android');
       setShowGuide(true);
       return;
     }
@@ -297,19 +313,21 @@ export const BrowserNotificationControls: React.FC<Props> = ({
       if (result === 'granted') {
         const ok = await registerPushSubscription(pushConfig || undefined);
         if (ok) {
-          const registration = await navigator.serviceWorker.getRegistration('/sw.js');
-          if (registration) {
-            await registration.showNotification('PlanTrabajo · Push activado', {
-              body: isBoss
-                ? 'Recibirás avisos en tiempo real cuando los especialistas envíen planes.'
-                : 'Recibirás avisos en tiempo real sobre el estado de tus planes y tareas.',
-              icon: '/pwa-icon.svg',
-            });
-          }
+          await showNativeOsNotification(
+            'PlanTrabajo · Avisos activos',
+            isBoss
+              ? 'Recibirás notificaciones en Windows/Android cuando los especialistas envíen planes.'
+              : 'Recibirás notificaciones en Windows/Android sobre cambios de estado en tus planes.',
+            'plantrabajo-welcome',
+          );
         }
       } else if (result === 'denied') {
         setIsSubscribed(false);
-        setPushStatus('Permiso bloqueado en el navegador');
+        setPushStatus(
+          isInIframe
+            ? 'El navegador bloqueó el permiso dentro de esta vista; ábrelo en una pestaña directa'
+            : 'Permiso bloqueado en el navegador'
+        );
         setShowGuide(true);
       } else {
         setPushStatus('Permiso pendiente de confirmación');
@@ -342,25 +360,43 @@ export const BrowserNotificationControls: React.FC<Props> = ({
         }
       }
       setIsSubscribed(false);
-      setPushStatus('Suscripción Push desactivada en este navegador');
+      setPushStatus('Notificaciones Push desactivadas en este dispositivo');
     } finally {
       setIsBusy(false);
     }
   };
 
-  const sendTestLocalNotification = async () => {
+  const sendTestOsNotification = async () => {
     if (!isSecure || permission !== 'granted') return;
+    setIsTestingOs(true);
     try {
-      const registration = await ensureServiceWorkerRegistration();
-      await registration.showNotification('Prueba de aviso · PlanTrabajo', {
-        body: isBoss
-          ? 'Así se mostrarán los envíos de planes de tus especialistas.'
-          : 'Así recibirás los cambios de estado (Aprobado, Con Observaciones, Rechazado).',
-        icon: '/pwa-icon.svg',
-        badge: '/pwa-icon.svg',
-      });
+      if (isSubscribed) {
+        const res = await apiFetch('/api/push/test', { method: 'POST' });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && Number(data.delivered || 0) > 0) {
+          setPushStatus('Aviso enviado al sistema (Windows / Android)');
+          if (soundEnabled) playAlert();
+          return;
+        }
+      }
+      await showNativeOsNotification(
+        'Aviso del sistema · PlanTrabajo',
+        isBoss
+          ? 'Así aparecerán en Windows/Android los envíos de planes de tus especialistas.'
+          : 'Así aparecerán en Windows/Android los cambios de estado (Aprobado, Observaciones, Rechazado).',
+        `test-local-${Date.now()}`,
+      );
+      setPushStatus('Notificación nativa mostrada en Windows/Android');
       if (soundEnabled) playAlert();
-    } catch { /* ignore */ }
+    } catch {
+      await showNativeOsNotification(
+        'Aviso del sistema · PlanTrabajo',
+        'Notificación nativa de prueba.',
+        `test-fallback-${Date.now()}`,
+      ).catch(() => undefined);
+    } finally {
+      setIsTestingOs(false);
+    }
   };
 
   const openHttpsVersion = () => {
@@ -429,7 +465,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
           />
           <Smartphone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
           <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-            Notificaciones Push
+            Avisos Windows / Android
           </span>
           <span className="text-slate-300 dark:text-slate-700">·</span>
           <span
@@ -471,8 +507,8 @@ export const BrowserNotificationControls: React.FC<Props> = ({
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed ${accentPrimaryBtn}`}
             title={
               isBoss
-                ? 'Suscribir este navegador para recibir avisos cuando se envíen planes'
-                : 'Suscribir este navegador para recibir avisos sobre cambios de estado en tus planes'
+                ? 'Activar notificaciones nativas en Windows/Android cuando se envíen planes'
+                : 'Activar notificaciones nativas en Windows/Android sobre cambios de estado en tus planes'
             }
           >
             {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
@@ -483,6 +519,15 @@ export const BrowserNotificationControls: React.FC<Props> = ({
             <span className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 whitespace-nowrap">
               <CheckCircle2 className="w-3.5 h-3.5" /> Push activo
             </span>
+            <button
+              onClick={sendTestOsNotification}
+              disabled={isTestingOs}
+              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+              title="Enviar una notificación real del sistema operativo a tu Windows o Android"
+            >
+              {isTestingOs ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+              Probar en sistema
+            </button>
             <button
               onClick={unsubscribeFromPush}
               disabled={isBusy}
@@ -501,7 +546,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
               ? 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
               : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
           }`}
-          title="Ver guía paso a paso para suscribirse a las notificaciones Push"
+          title="Ver guía paso a paso para recibir avisos del sistema en Windows y Android"
         >
           {showGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <HelpCircle className="w-3.5 h-3.5 text-slate-400" />}
           Guía Push
@@ -513,14 +558,6 @@ export const BrowserNotificationControls: React.FC<Props> = ({
         >
           {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
           Sonido {soundEnabled ? 'on' : 'off'}
-        </button>
-
-        <button
-          onClick={playAlert}
-          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
-          title="Escuchar sonido de notificación"
-        >
-          Probar
         </button>
 
         {!installed && installAvailable && (
@@ -547,21 +584,23 @@ export const BrowserNotificationControls: React.FC<Props> = ({
               <div>
                 <h3 className="text-xs font-display font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <BellRing className={`w-4 h-4 ${isBoss ? 'text-teal-600 dark:text-teal-400' : 'text-blue-600 dark:text-blue-400'}`} />
-                  Guía rápida para recibir avisos Push en tiempo real ({isBoss ? 'Perfil Jefatura' : 'Perfil Especialista'})
+                  Notificaciones nativas en Windows y Android ({isBoss ? 'Perfil Jefatura' : 'Perfil Especialista'})
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                   {isBoss
-                    ? 'Recibirás alertas instantáneas en tu dispositivo cada vez que un especialista envíe un plan o registre una nueva versión.'
-                    : 'Recibirás alertas instantáneas cuando Jefatura revise tu plan (Aprobado, Con Observaciones o Rechazado) o te asigne una nueva tarea.'}
+                    ? 'Llegarán directamente al Centro de notificaciones de Windows o a la barra de Android cada vez que un especialista envíe o actualice un plan.'
+                    : 'Llegarán directamente al Centro de notificaciones de Windows o a la barra de Android cuando Jefatura apruebe, observe o rechace tu plan, o asigne tareas.'}
                 </p>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 {step2Done && (
                   <button
-                    onClick={sendTestLocalNotification}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    onClick={sendTestOsNotification}
+                    disabled={isTestingOs}
+                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
                   >
-                    <Send className="w-3 h-3" /> Probar aviso en pantalla
+                    {isTestingOs ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
+                    Probar aviso en Windows / Android
                   </button>
                 )}
               </div>
@@ -586,8 +625,8 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {step1Done
-                    ? 'Estás conectado mediante un origen seguro compatible con Service Worker y Push.'
-                    : 'Los navegadores exigen HTTPS en red local para activar Push. Cambia a la dirección HTTPS e instala el certificado CA si es necesario.'}
+                    ? 'Conexión segura activa. Windows y Android permiten registrar el Service Worker en segundo plano.'
+                    : 'En red local debes abrir la dirección HTTPS e instalar plantrabajo-ca.crt como certificado de confianza en Windows o Android.'}
                 </p>
                 {!step1Done && showHttpsSwitch && (
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -609,7 +648,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 )}
               </div>
 
-              {/* Step 2: Browser Permission */}
+              {/* Step 2: Browser & OS Permission */}
               <div className={`rounded-xl p-3 border ${
                 step2Done
                   ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60'
@@ -619,7 +658,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
               }`}>
                 <div className="flex items-center justify-between gap-2 mb-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    2. Permiso del navegador
+                    2. Permiso en Windows / Android
                   </span>
                   {step2Done ? (
                     <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
@@ -631,10 +670,12 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {step2Done
-                    ? 'Permiso concedido. El navegador puede mostrar avisos incluso con la pestaña en segundo plano.'
+                    ? 'Permiso concedido. En Windows asegúrate de no tener el modo "No molestar" activo; en Android aparecerá en la barra superior.'
                     : permission === 'denied'
-                    ? 'Las notificaciones están bloqueadas. Haz clic en el candado junto a la barra de direcciones → Notificaciones → Permitir y recarga.'
-                    : 'Pulsa "Suscribirse a Push" y acepta el cuadro de diálogo del navegador para permitir notificaciones.'}
+                    ? isInIframe
+                      ? 'Los avisos del sistema están bloqueados dentro de la vista integrada; abre la URL de PlanTrabajo directamente en Chrome o Edge en Windows/Android.'
+                      : 'Bloqueado por el navegador. Toca el candado junto a la URL → Notificaciones → Permitir (y verifica permisos del navegador en Ajustes de Windows/Android).'
+                    : 'Pulsa "Suscribirse a Push" y acepta permitir notificaciones en Chrome/Edge (Windows) o Chrome/PWA (Android).'}
                 </p>
               </div>
 
@@ -656,8 +697,8 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {step3Done
-                    ? `Dispositivo vinculado a ${currentUser.name}. Recibirás avisos automáticos de cambios de estado sin recargar la página.`
-                    : 'Vincula este navegador con tu cuenta para recibir alertas de cambios de estado al instante.'}
+                    ? `Dispositivo vinculado a ${currentUser.name}. Recibirás avisos Push nativos en Windows y Android incluso con la pestaña minimizada.`
+                    : 'Vincula tu PC Windows o teléfono Android (recomendado: "Instalar app") para recibir avisos reales del sistema operativo.'}
                 </p>
                 {!step3Done && step1Done && permission !== 'denied' && (
                   <button
@@ -666,7 +707,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                     className={`mt-2 px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${accentPrimaryBtn}`}
                   >
                     {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <BellRing className="w-3 h-3" />}
-                    Activar suscripción ahora
+                    Activar en este dispositivo
                   </button>
                 )}
               </div>

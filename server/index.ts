@@ -309,7 +309,12 @@ async function sendPushToTarget(
     targetRole, targetRole, targetUser, targetUser, targetUser,
   );
   const payload = JSON.stringify({
-    title, body: message, tag: notificationId, url: '/', icon: '/pwa-icon.svg',
+    title,
+    body: message,
+    tag: notificationId,
+    url: '/',
+    icon: '/pwa-icon-192.png',
+    badge: '/pwa-badge-96.png',
   });
   await Promise.all(recipients.map(async (recipient: any) => {
     const subscription = {
@@ -739,6 +744,52 @@ async function startServer() {
     if (!endpoint) return res.status(400).json({ error: 'Endpoint obligatorio.' });
     await db.run('DELETE FROM push_subscriptions WHERE endpoint=? AND user_id=?', endpoint, req.auth!.id);
     return res.json({ ok: true });
+  });
+
+  app.post('/api/push/test', async (req: AuthRequest, res) => {
+    if (!PUSH_ENABLED) {
+      return res.status(503).json({ error: 'Push no está configurado en el servidor.' });
+    }
+    const recipients = await db.all<any>(
+      'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id=?',
+      req.auth!.id,
+    );
+    if (!recipients.length) {
+      return res.status(404).json({ error: 'No hay dispositivos suscritos para esta cuenta.' });
+    }
+    const isBoss = req.auth!.role === 'jefe';
+    const payload = JSON.stringify({
+      title: 'Aviso del sistema · PlanTrabajo',
+      body: isBoss
+        ? 'Notificación de prueba en Windows/Android: recibirás aquí los envíos de planes.'
+        : 'Notificación de prueba en Windows/Android: recibirás aquí los cambios de estado de tus planes.',
+      tag: `test-${Date.now()}`,
+      url: '/',
+      icon: '/pwa-icon-192.png',
+      badge: '/pwa-badge-96.png',
+    });
+    let delivered = 0;
+    let removed = 0;
+    await Promise.all(
+      recipients.map(async (recipient: any) => {
+        try {
+          await webpush.sendNotification(
+            { endpoint: recipient.endpoint, keys: { p256dh: recipient.p256dh, auth: recipient.auth } },
+            payload,
+          );
+          delivered++;
+        } catch (error: any) {
+          const statusCode = Number(error?.statusCode || 0);
+          if (statusCode === 404 || statusCode === 410) {
+            await db.run('DELETE FROM push_subscriptions WHERE id=?', recipient.id);
+            removed++;
+          } else {
+            console.error('[Push] Test delivery failed:', statusCode || error?.message || error);
+          }
+        }
+      }),
+    );
+    return res.json({ ok: true, delivered, removed });
   });
 
   app.get('/api/bootstrap', async (req: AuthRequest, res) => res.json(await getBootstrap(req)));

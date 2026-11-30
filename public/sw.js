@@ -1,6 +1,12 @@
 const CACHE_PREFIX = 'plantrabajo-';
-const CACHE_NAME = 'plantrabajo-shell-v3';
-const APP_SHELL = ['/', '/manifest.webmanifest', '/pwa-icon.svg'];
+const CACHE_NAME = 'plantrabajo-shell-v4';
+const APP_SHELL = [
+  '/',
+  '/manifest.webmanifest',
+  '/pwa-icon.svg',
+  '/pwa-icon-192.png',
+  '/pwa-badge-96.png',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -43,19 +49,24 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-
 self.addEventListener('push', (event) => {
   let payload = {};
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data?.text() || 'Tienes una nueva notificación.' }; }
-  event.waitUntil(self.registration.showNotification(payload.title || 'PlanTrabajo', {
-    body: payload.body || 'Tienes una nueva notificación.',
-    icon: payload.icon || '/pwa-icon.svg',
-    badge: payload.badge || '/pwa-icon.svg',
-    tag: payload.tag || undefined,
-    renotify: true,
-    data: { url: payload.url || '/' },
-  }));
+
+  event.waitUntil(
+    self.registration.showNotification(payload.title || 'PlanTrabajo', {
+      body: payload.body || 'Tienes una nueva notificación.',
+      icon: payload.icon || '/pwa-icon-192.png',
+      badge: payload.badge || '/pwa-badge-96.png',
+      tag: payload.tag || undefined,
+      renotify: true,
+      vibrate: [200, 100, 200],
+      requireInteraction: Boolean(payload.requireInteraction),
+      data: { url: payload.url || '/' },
+      actions: [{ action: 'open', title: 'Abrir PlanTrabajo' }],
+    })
+  );
 });
 
 self.addEventListener('notificationclick', (event) => {
