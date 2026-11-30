@@ -616,7 +616,7 @@ async function startServer() {
     return res.json({ ok: true });
   });
 
-  app.put('/api/projects', allowRoles('jefe'), async (req, res) => {
+  app.put('/api/projects', allowRoles('jefe', 'especialista'), async (req, res) => {
     const projects = Array.isArray(req.body) ? req.body : [];
     return await withTransaction(async () => {
       await db.run('DELETE FROM projects');
