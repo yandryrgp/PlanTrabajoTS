@@ -323,7 +323,7 @@ async function saveDraft(req: AuthRequest, res: Response) {
   }
   const planId = `draft_${user.id}_${slug(String(plan.mes))}`;
   const timestamp = now();
-  return withTransaction(async () => {
+  await withTransaction(async () => {
     const existing = await db.get<any>('SELECT created_at FROM plans WHERE id = ?', planId);
     await db.run(
       `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,created_at,updated_at)
@@ -334,8 +334,8 @@ async function saveDraft(req: AuthRequest, res: Response) {
     );
     await db.run('DELETE FROM tasks WHERE plan_id = ?', planId);
     await insertTasks(planId, user.name, plan.tareas);
-    return res.json({ ok: true, id: planId, updatedAt: timestamp });
   });
+  return res.json({ ok: true, id: planId, updatedAt: timestamp });
 }
 
 async function submitPlan(req: AuthRequest, res: Response) {
@@ -618,11 +618,16 @@ async function startServer() {
 
   app.put('/api/projects', allowRoles('jefe', 'especialista'), async (req, res) => {
     const projects = Array.isArray(req.body) ? req.body : [];
-    return await withTransaction(async () => {
+    await withTransaction(async () => {
       await db.run('DELETE FROM projects');
-      for (const p of projects) await db.run('INSERT INTO projects(id,name) VALUES(?,?)', String(p.id), String(p.name));
-      return res.json({ ok: true });
+      for (const p of projects) {
+        const id = String(p.id || '').trim();
+        const name = String(p.name || '').trim();
+        if (!id || !name) throw new Error('Cada proyecto debe tener identificador y nombre.');
+        await db.run('INSERT INTO projects(id,name) VALUES(?,?)', id, name);
+      }
     });
+    return res.json({ ok: true, count: projects.length });
   });
 
   app.post('/api/directives', allowRoles('jefe'), async (req: AuthRequest, res) => {
@@ -686,7 +691,7 @@ async function startServer() {
 
   app.put('/api/template-tasks', allowRoles('jefe'), async (req, res) => {
     const templates = Array.isArray(req.body) ? req.body : [];
-    return await withTransaction(async () => {
+    await withTransaction(async () => {
       await db.run('DELETE FROM template_tasks');
       for (const item of templates) {
         await db.run(
@@ -695,8 +700,8 @@ async function startServer() {
           String(item.tarea || ''), String(item.dia || ''), String(item.dependencia || 'Ninguna'),
         );
       }
-      return res.json({ ok: true });
     });
+    return res.json({ ok: true, count: templates.length });
   });
 
   app.post('/api/security/boss-password', allowRoles('jefe'), async (req, res) => {
