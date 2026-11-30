@@ -1,3 +1,4 @@
+import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
 import fs from 'node:fs';
@@ -293,6 +294,9 @@ async function getBootstrap(req: AuthRequest) {
 }
 
 async function startServer() {
+  if (process.env.NODE_ENV === 'production' && JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
+    throw new Error('JWT_SECRET debe configurarse antes de iniciar en producción.');
+  }
   await initializeDatabase();
   const app = express();
   app.disable('x-powered-by');
