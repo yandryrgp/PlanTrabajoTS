@@ -56,8 +56,8 @@ export const SharedStorage = {
    * When the specialist clicks "Enviar al Jefe", this marks is_sent_to_boss = 1
    * and creates a version entry. ONLY after this action is the plan visible to the Boss!
    */
-  sendPlanToSharedFolder(plan: PlanTrabajo): SentPlan {
-    return sqliteService.sendPlanToBoss(plan);
+  async sendPlanToSharedFolder(plan: PlanTrabajo): Promise<SentPlan> {
+    return await sqliteService.sendPlanToBoss(plan);
   },
 
   updatePlanStatusAndComments(
