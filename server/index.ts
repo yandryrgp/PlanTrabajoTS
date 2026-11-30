@@ -145,6 +145,17 @@ async function initializeDatabase() {
     await db.exec('ALTER TABLE tasks ADD COLUMN visiblejefe INTEGER NOT NULL DEFAULT 0 CHECK (visiblejefe IN (0,1))');
   }
   await db.exec(`UPDATE tasks SET visiblejefe = CASE WHEN EXISTS (SELECT 1 FROM plans WHERE plans.id=tasks.plan_id AND plans.is_sent_to_boss=1) THEN 1 ELSE 0 END`);
+  await db.exec(`
+    DELETE FROM tasks
+    WHERE assigned_task_id IS NOT NULL
+      AND rowid NOT IN (
+        SELECT MIN(rowid) FROM tasks
+        WHERE assigned_task_id IS NOT NULL
+        GROUP BY plan_id, assigned_task_id
+      );
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_tasks_plan_assigned_unique
+      ON tasks(plan_id, assigned_task_id) WHERE assigned_task_id IS NOT NULL;
+  `);
 
   const usersCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users');
   if (!usersCount?.count) {
