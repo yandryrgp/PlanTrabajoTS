@@ -7,6 +7,7 @@ import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { BossPasswordModal } from './components/BossPasswordModal';
 import { NotificationsModal } from './components/NotificationsModal';
 import { AuthModal } from './components/AuthModal';
+import { ChangePasswordModal } from './components/ChangePasswordModal';
 import { SharedStorage } from './services/sharedStorage';
 import { AuthService } from './services/authService';
 import { sqliteService } from './services/sqliteService';
@@ -21,6 +22,7 @@ export default function App() {
     return AuthService.getCurrentUser();
   });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(() => !AuthService.getCurrentUser());
+  const [isPasswordChangeRequired, setIsPasswordChangeRequired] = useState(() => Boolean(AuthService.getCurrentUser()?.mustChangePassword));
 
   const [activeProfile, setActiveProfile] = useState<'especialista' | 'jefe'>(() => {
     const user = AuthService.getCurrentUser();
@@ -197,6 +199,7 @@ export default function App() {
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(user));
       setCurrentUser(user);
+      setIsPasswordChangeRequired(Boolean(user.mustChangePassword));
       setIsAuthModalOpen(false);
 
       if (user.role === 'jefe') {
@@ -210,11 +213,21 @@ export default function App() {
       const detail = error instanceof Error ? error.message : 'Error desconocido.';
       AuthService.logout();
       setCurrentUser(null);
+      setIsPasswordChangeRequired(false);
       setHasUnsavedPlanChanges(false);
       setIsBossUnlocked(false);
       setIsAuthModalOpen(true);
       window.alert(`No se pudieron cargar los datos de esta cuenta. ${detail}`);
     }
+  };
+
+  const handlePasswordChanged = () => {
+    if (currentUser) {
+      const updatedUser = { ...currentUser, mustChangePassword: false };
+      AuthService.setCurrentUser(updatedUser);
+      setCurrentUser(updatedUser);
+    }
+    setIsPasswordChangeRequired(false);
   };
 
   const handleLogout = async () => {
@@ -332,6 +345,8 @@ export default function App() {
         onSuccess={handleAuthSuccess}
         initialRole={activeProfile}
       />
+
+      <ChangePasswordModal isOpen={isPasswordChangeRequired} onSuccess={handlePasswordChanged} />
 
       <BossPasswordModal
         isOpen={isBossPasswordModalOpen}
