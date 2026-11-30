@@ -131,6 +131,7 @@ class SQLiteService {
       const res = await apiFetch('/api/bootstrap');
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) this.serverAvailable = false;
+        if (res.status === 401 && typeof window !== 'undefined') window.dispatchEvent(new Event('plantrabajo:auth-expired'));
         throw new Error(`No se pudo actualizar la sesión (HTTP ${res.status}).`);
       }
       const data = (await res.json()) as BootstrapPayload;
