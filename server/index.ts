@@ -737,6 +737,9 @@ async function startServer() {
 
   const certPath = process.env.TLS_CERT_FILE;
   const keyPath = process.env.TLS_KEY_FILE;
+  if (Boolean(certPath) !== Boolean(keyPath)) {
+    throw new Error('TLS_CERT_FILE y TLS_KEY_FILE deben configurarse juntos.');
+  }
   const onListening = () => {
     const protocol = certPath && keyPath ? 'https' : 'http';
     console.log(`PlanTrabajo API: ${protocol}://localhost:${PORT}`);
