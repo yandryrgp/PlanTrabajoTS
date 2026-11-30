@@ -40,7 +40,9 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         
         {/* Brand / Logo */}
         <div className="flex items-center gap-3 shrink-0">
-          <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-44 sm:w-52 h-auto max-h-12 object-contain object-left" />
+          <div className="rounded-lg bg-white px-2 py-1 shrink-0">
+            <img src="/plantrabajo-logo.svg" alt="PlanTrabajo — Planes mensuales de trabajo" className="w-36 sm:w-44 h-auto max-h-10 object-contain object-left" />
+          </div>
         </div>
 
         {/* Profile Switcher Tabs (Only show Perfil Jefe if user is Jefe) */}
