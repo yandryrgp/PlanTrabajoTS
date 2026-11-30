@@ -60,6 +60,10 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
             icon: '/pwa-icon.svg',
             badge: '/pwa-icon.svg',
             tag: item.id,
+            renotify: true,
+            silent: false,
+            timestamp: Date.now(),
+            requireInteraction: false,
             data: { url: '/' },
           })
         ).catch(() => undefined);
@@ -68,6 +72,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
     }
   }, [notifications, permission, soundEnabled]);
 
+  // Three-note notification chime with a soft harmonic layer.
   const playAlert = () => {
     try {
       const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
@@ -75,18 +80,35 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
       const context = audioContext.current || new AudioContextClass();
       audioContext.current = context;
       if (context.state === 'suspended') void context.resume();
-      const oscillator = context.createOscillator();
-      const gain = context.createGain();
-      oscillator.type = 'sine';
-      oscillator.frequency.setValueAtTime(880, context.currentTime);
-      oscillator.frequency.setValueAtTime(660, context.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.0001, context.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.16, context.currentTime + 0.02);
-      gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.28);
-      oscillator.connect(gain);
-      gain.connect(context.destination);
-      oscillator.start();
-      oscillator.stop(context.currentTime + 0.3);
+
+      const startAt = context.currentTime + 0.02;
+      const notes = [784, 988, 1175];
+      notes.forEach((frequency, index) => {
+        const start = startAt + index * 0.115;
+        const end = start + 0.34;
+        const tone = context.createOscillator();
+        const harmonic = context.createOscillator();
+        const envelope = context.createGain();
+        const harmonicGain = context.createGain();
+
+        tone.type = 'sine';
+        tone.frequency.setValueAtTime(frequency, start);
+        harmonic.type = 'sine';
+        harmonic.frequency.setValueAtTime(frequency * 2, start);
+        harmonicGain.gain.setValueAtTime(0.22, start);
+        envelope.gain.setValueAtTime(0.0001, start);
+        envelope.gain.exponentialRampToValueAtTime(0.095, start + 0.025);
+        envelope.gain.exponentialRampToValueAtTime(0.0001, end);
+
+        tone.connect(envelope);
+        harmonic.connect(harmonicGain);
+        harmonicGain.connect(envelope);
+        envelope.connect(context.destination);
+        tone.start(start);
+        harmonic.start(start);
+        tone.stop(end + 0.02);
+        harmonic.stop(end + 0.02);
+      });
     } catch { /* audio may be blocked by browser policy */ }
   };
 
@@ -133,6 +155,9 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications }) 
       <button onClick={toggleSound} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700">
         {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
         Sonido {soundEnabled ? 'activado' : 'desactivado'}
+      </button>
+      <button onClick={playAlert} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs border border-slate-300 dark:border-slate-700" title="Escuchar el sonido de prueba">
+        <Volume2 className="w-3.5 h-3.5" /> Probar sonido
       </button>
       {!installed && installAvailable && (
         <button onClick={installApp} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs bg-emerald-600 text-white">
