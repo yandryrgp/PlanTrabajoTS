@@ -225,7 +225,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {role === 'jefe' && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3">La cuenta Jefe se creará con la contraseña inicial <strong>jefe</strong> y deberá cambiarla en su primer acceso. Esta opción solo estará disponible si aún no existe un Jefe.</p>}
               <button
                 type="submit"
                 className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md shadow-indigo-600/30"
@@ -274,6 +273,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           {/* TAB 2: REGISTER */}
           {tab === 'register' && (
             <form onSubmit={handleRegisterSubmit} className="space-y-3.5">
+              {role === 'jefe' && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3">La cuenta Jefe se creará con la contraseña inicial <strong>jefe</strong> y deberá cambiarla en su primer acceso. Esta opción solo estará disponible si aún no existe un Jefe.</p>}
               <div>
                 <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-indigo-500" /> Nombre Completo y Título
