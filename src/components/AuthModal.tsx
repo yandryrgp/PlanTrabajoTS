@@ -106,7 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                {tab === 'login' ? 'Inicie sesión con su cuenta para continuar' : 'Cree su cuenta de Especialista o Jefatura'}
+                {tab === 'login' ? 'Inicie sesión con su cuenta para continuar' : 'Cree su cuenta de Especialista'}
               </p>
             </div>
           </div>
@@ -133,7 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => { setTab('register'); setErrorMsg(''); }}
+              onClick={() => { setTab('register'); setRole('especialista'); setErrorMsg(''); }}
               className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 tab === 'register' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
               }`}
@@ -309,7 +309,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <input
                     type="password"
                     required
-                    placeholder="Al menos 3 caracteres"
+                    minLength={8}
+                    placeholder="Al menos 8 caracteres"
                     value={regPassword}
                     onChange={(e) => setRegPassword(e.target.value)}
                     className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
