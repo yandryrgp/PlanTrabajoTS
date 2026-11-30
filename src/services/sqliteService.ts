@@ -123,6 +123,9 @@ class SQLiteService {
       await this.syncPromise;
     }
     await this.syncFromServer();
+    if (!this.serverAvailable) {
+      throw new Error('No se pudo actualizar la información desde el servidor.');
+    }
   }
 
   private async fetchServerSnapshot(): Promise<void> {
@@ -155,9 +158,8 @@ class SQLiteService {
       if (data.users?.length) localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
       if (data.bossPassword) localStorage.setItem('plantrabajo_boss_password', data.bossPassword);
       if (changed) this.emit();
-    } catch (error) {
+    } catch {
       this.serverAvailable = false;
-      throw error;
     }
   }
 
