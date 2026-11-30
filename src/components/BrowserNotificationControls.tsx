@@ -80,6 +80,17 @@ export const BrowserNotificationControls: React.FC<Props> = ({
   }, []);
 
   useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'PLANT_PUSH_RECEIVED' && soundEnabled) {
+        playAlert();
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [soundEnabled]);
+
+  useEffect(() => {
     const onInstall = (event: Event) => {
       event.preventDefault();
       window.deferredPwaInstallPrompt = event as Window['deferredPwaInstallPrompt'];
@@ -670,7 +681,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
                   {step2Done
-                    ? 'Permiso concedido. En Windows asegúrate de no tener el modo "No molestar" activo; en Android aparecerá en la barra superior.'
+                    ? 'Permiso concedido. Si en Windows no suena en segundo plano: entra en Configuración → Sistema → Notificaciones → tu navegador (Chrome/Edge) y activa "Reproducir un sonido" (y desactiva "No molestar").'
                     : permission === 'denied'
                     ? isInIframe
                       ? 'Los avisos del sistema están bloqueados dentro de la vista integrada; abre la URL de PlanTrabajo directamente en Chrome o Edge en Windows/Android.'

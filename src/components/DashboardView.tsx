@@ -128,6 +128,22 @@ const ChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, un
           </p>
         </div>
       )}
+      {rowMeta && Array.isArray(rowMeta.specialistNames) && rowMeta.specialistNames.length > 0 && (
+        <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
+          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
+            Especialistas participantes ({rowMeta.specialistNames.length}):
+          </span>
+          <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">
+            {rowMeta.specialistNames.slice(0, 6).join(' · ')}
+            {rowMeta.specialistNames.length > 6 ? ` (+${rowMeta.specialistNames.length - 6} más)` : ''}
+          </p>
+          {(rowMeta.tareas !== undefined || rowMeta.dias !== undefined) && (
+            <p className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400 pt-0.5">
+              {rowMeta.tareas} tareas · {rowMeta.dias} días
+            </p>
+          )}
+        </div>
+      )}
     </div>
   );
 };
@@ -136,6 +152,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
   const [selectedMonth, setSelectedMonth] = useState<string>('ALL');
   const [selectedSpecialist, setSelectedSpecialist] = useState<string>('ALL');
   const [monthlyMetric, setMonthlyMetric] = useState<MonthlyMetric>('proyectos');
+  const [projectMonthOverride, setProjectMonthOverride] = useState<string | null>(null);
 
   // Keep only the latest submitted version per (specialist, month) pair
   const latestPlans = useMemo(() => {
@@ -317,6 +334,57 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
 
     return { monthlyData: rows, activeSeriesSpecialists: sortedSpecialists };
   }, [filteredPlans, monthlyMetric]);
+
+  const effectiveProjectMonth = useMemo(() => {
+    if (selectedMonth !== 'ALL') return selectedMonth;
+    if (projectMonthOverride && (projectMonthOverride === 'ALL' || availableMonths.includes(projectMonthOverride))) {
+      return projectMonthOverride;
+    }
+    return availableMonths[availableMonths.length - 1] || 'ALL';
+  }, [selectedMonth, projectMonthOverride, availableMonths]);
+
+  // Projects ranked by distinct specialist participation for the selected month
+  const projectParticipationData = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        proyecto: string;
+        especialistasSet: Set<string>;
+        tareas: number;
+        dias: number;
+      }
+    >();
+
+    latestPlans.forEach((sp) => {
+      if (effectiveProjectMonth !== 'ALL' && sp.plan.mes !== effectiveProjectMonth) return;
+      if (selectedSpecialist !== 'ALL' && sp.sentBy !== selectedSpecialist) return;
+
+      sp.plan.tareas.forEach((t) => {
+        const projectName = (t.proyecto || 'Sin proyecto').trim() || 'Sin proyecto';
+        const entry = map.get(projectName) || {
+          proyecto: projectName,
+          especialistasSet: new Set<string>(),
+          tareas: 0,
+          dias: 0,
+        };
+        entry.especialistasSet.add(sp.sentBy);
+        entry.tareas += 1;
+        entry.dias += parseDuration(t.dia);
+        map.set(projectName, entry);
+      });
+    });
+
+    return Array.from(map.values())
+      .map((item) => ({
+        proyecto: item.proyecto,
+        shortProject: item.proyecto.length > 26 ? `${item.proyecto.slice(0, 24)}…` : item.proyecto,
+        especialistas: item.especialistasSet.size,
+        specialistNames: Array.from(item.especialistasSet).sort((a, b) => a.localeCompare(b, 'es')),
+        tareas: item.tareas,
+        dias: Number(item.dias.toFixed(1)),
+      }))
+      .sort((a, b) => b.especialistas - a.especialistas || b.tareas - a.tareas || b.dias - a.dias);
+  }, [latestPlans, effectiveProjectMonth, selectedSpecialist]);
 
   // Consolidated KPI figures
   const summaryStats = useMemo(() => {
@@ -725,10 +793,98 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
             </section>
           </div>
 
-          {/* Comparative Tasks & Days Chart + Breakdown Table */}
+          {/* Row 2: Monthly Projects with Highest Specialist Participation + Tasks/Days */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-            {/* Chart 3: Tasks vs Planned Days per Specialist */}
-            <section className="xl:col-span-5 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+            {/* Chart 3 (New): Monthly Projects with Highest Specialist Participation */}
+            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+                <div>
+                  <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <Users className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
+                    Proyectos con Mayor Participación de Especialistas
+                  </h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    Ranking del mes según cantidad de especialistas distintos asignados a cada proyecto
+                  </p>
+                </div>
+
+                {selectedMonth === 'ALL' && availableMonths.length > 0 && (
+                  <select
+                    aria-label="Mes de participación por proyecto"
+                    value={effectiveProjectMonth}
+                    onChange={(e) => setProjectMonthOverride(e.target.value)}
+                    className="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 shrink-0 self-start"
+                  >
+                    {availableMonths.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                    <option value="ALL">Todos los meses</option>
+                  </select>
+                )}
+              </div>
+
+              {projectParticipationData.length === 0 ? (
+                <div className="h-[280px] flex items-center justify-center text-xs text-slate-400">
+                  No hay proyectos registrados para este mes.
+                </div>
+              ) : (
+                <div
+                  className="w-full min-w-0"
+                  style={{ height: Math.max(280, Math.min(440, projectParticipationData.length * 46 + 44)) }}
+                >
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={projectParticipationData}
+                      layout="vertical"
+                      margin={{ top: 6, right: 20, left: 8, bottom: 6 }}
+                    >
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        stroke="rgba(148, 163, 184, 0.22)"
+                        horizontal={false}
+                      />
+                      <XAxis
+                        type="number"
+                        allowDecimals={false}
+                        tick={{ fill: '#64748B', fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={{ stroke: 'rgba(148, 163, 184, 0.3)' }}
+                      />
+                      <YAxis
+                        type="category"
+                        dataKey="shortProject"
+                        width={160}
+                        tick={{ fill: '#64748B', fontSize: 11 }}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <Tooltip
+                        cursor={{ fill: 'rgba(13, 148, 136, 0.08)' }}
+                        content={<ChartTooltip unitLabel="especialistas" />}
+                      />
+                      <Bar
+                        dataKey="especialistas"
+                        name="Especialistas"
+                        radius={[0, 6, 6, 0]}
+                        maxBarSize={28}
+                      >
+                        {projectParticipationData.map((entry, idx) => (
+                          <Cell
+                            key={entry.proyecto}
+                            fill={SPECIALIST_PALETTE[idx % SPECIALIST_PALETTE.length]}
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+            </section>
+
+            {/* Chart 4: Tasks vs Planned Days per Specialist */}
+            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
               <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -741,11 +897,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                 </div>
               </div>
 
-              <div className="h-[280px] w-full min-w-0">
+              <div className="h-[290px] w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={specialistChartData}
-                    margin={{ top: 10, right: 12, left: -14, bottom: 16 }}
+                    margin={{ top: 10, right: 12, left: -14, bottom: 20 }}
                   >
                     <CartesianGrid
                       strokeDasharray="3 3"
@@ -758,8 +914,12 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                       tickLine={false}
                       axisLine={{ stroke: 'rgba(148, 163, 184, 0.3)' }}
                       interval={0}
+                      angle={specialistChartData.length > 4 ? -20 : 0}
+                      textAnchor={specialistChartData.length > 4 ? 'end' : 'middle'}
+                      height={specialistChartData.length > 4 ? 54 : 32}
                     />
                     <YAxis
+                      allowDecimals={false}
                       tick={{ fill: '#64748B', fontSize: 11 }}
                       tickLine={false}
                       axisLine={false}
@@ -784,9 +944,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                 </ResponsiveContainer>
               </div>
             </section>
+          </div>
 
-            {/* Detail Table: Specialist Project Coverage */}
-            <section className="xl:col-span-7 bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
+          {/* Detail Table: Specialist Project Coverage */}
+          <div>
+            <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
               <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white">

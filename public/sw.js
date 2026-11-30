@@ -1,5 +1,5 @@
 const CACHE_PREFIX = 'plantrabajo-';
-const CACHE_NAME = 'plantrabajo-shell-v4';
+const CACHE_NAME = 'plantrabajo-shell-v5';
 const APP_SHELL = [
   '/',
   '/manifest.webmanifest',
@@ -54,19 +54,25 @@ self.addEventListener('push', (event) => {
   try { payload = event.data ? event.data.json() : {}; }
   catch { payload = { body: event.data?.text() || 'Tienes una nueva notificación.' }; }
 
-  event.waitUntil(
-    self.registration.showNotification(payload.title || 'PlanTrabajo', {
+  event.waitUntil((async () => {
+    await self.registration.showNotification(payload.title || 'PlanTrabajo', {
       body: payload.body || 'Tienes una nueva notificación.',
       icon: payload.icon || '/pwa-icon-192.png',
       badge: payload.badge || '/pwa-badge-96.png',
       tag: payload.tag || undefined,
       renotify: true,
+      silent: false,
       vibrate: [200, 100, 200],
       requireInteraction: Boolean(payload.requireInteraction),
       data: { url: payload.url || '/' },
       actions: [{ action: 'open', title: 'Abrir PlanTrabajo' }],
-    })
-  );
+    });
+
+    const openClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const client of openClients) {
+      client.postMessage({ type: 'PLANT_PUSH_RECEIVED' });
+    }
+  })());
 });
 
 self.addEventListener('notificationclick', (event) => {
