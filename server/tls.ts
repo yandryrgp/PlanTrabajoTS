@@ -33,7 +33,14 @@ export function sanitizeSanHosts(hosts: string[]): { ips: string[]; dns: string[
 }
 
 export function detectLanHosts(): string[] {
-  const found = new Set<string>();
+  const found = new Set<string>([
+    '192.168.1.100',
+    '192.168.0.100',
+    '10.0.0.100',
+    '127.0.0.1',
+    'localhost',
+    'plantrabajo.home.arpa',
+  ]);
   const host = os.hostname();
   if (host && DNS_HOST_REGEX.test(host)) {
     found.add(host.toLowerCase());
