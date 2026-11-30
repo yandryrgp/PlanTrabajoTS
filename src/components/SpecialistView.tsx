@@ -15,6 +15,7 @@ import { TaskEditorModal } from './TaskEditorModal';
 
 interface SpecialistViewProps {
   plan: PlanTrabajo;
+  hasUnsavedChanges: boolean;
   onUpdatePlan: (newPlan: PlanTrabajo) => void;
   projects: ProjectCatalogItem[];
   onUpdateProjects: (newProjects: ProjectCatalogItem[]) => void;
@@ -25,6 +26,7 @@ interface SpecialistViewProps {
 
 export const SpecialistView: React.FC<SpecialistViewProps> = ({
   plan,
+  hasUnsavedChanges,
   onUpdatePlan,
   projects,
   onUpdateProjects,
@@ -335,7 +337,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     try {
       await SharedStorage.saveCurrentPlan(plan);
       window.dispatchEvent(new CustomEvent('plantrabajo:plan-saved'));
-      setSendStatusMsg({ type: 'success', text: 'Plan guardado correctamente en la base de datos SQLite.' });
+      setSendStatusMsg({ type: 'success', text: 'Cambios guardados correctamente.' });
     } catch (err) {
       const detail = err instanceof Error ? err.message : 'Error desconocido.';
       setSendStatusMsg({ type: 'error', text: 'No se pudo guardar en SQLite. ' + detail });
