@@ -1,0 +1,6 @@
+{
+  "name": "PlanTrabajo - Gestión y Supervisión de Planes de Trabajo",
+  "description": "Aplicación web profesional basada en PlanTrabajo para la elaboración, organización, envío y consulta de planes de trabajo por especialistas y jefes.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
