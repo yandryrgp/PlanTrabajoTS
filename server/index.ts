@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcryptjs';
@@ -12,7 +13,10 @@ import { createServer as createHttpsServer } from 'node:https';
 import webpush from 'web-push';
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+// La base de datos debe ser independiente del directorio desde el que se inicia Node.
+// Así, accesos directos, servicios e instaladores siempre abren el mismo archivo SQLite.
+const APP_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DATA_DIR = path.resolve(process.env.PLANTRABAJO_DATA_DIR || path.join(APP_ROOT, 'data'));
 const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
 const TOKEN_TTL = '12h';
