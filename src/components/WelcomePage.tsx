@@ -1,5 +1,5 @@
 import React from 'react';
-import { ClipboardList, Users, Send, ShieldCheck, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { ClipboardList, Users, Send, ShieldCheck, ArrowRight } from 'lucide-react';
 
 interface WelcomePageProps {
   onLogin: () => void;
