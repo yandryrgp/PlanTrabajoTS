@@ -375,10 +375,16 @@ async function startServer() {
 
   app.post('/api/plan/review', allowRoles('jefe'), async (req: AuthRequest, res) => {
     const { planId, fileName, status, commentText } = req.body || {};
-    const row = planId
+    let row = planId
       ? await db.get<any>('SELECT * FROM plans WHERE id=? AND is_sent_to_boss=1', planId)
-      : await db.get<any>('SELECT * FROM plans WHERE is_sent_to_boss=1 AND specialist_name=? AND month=? ORDER BY version DESC LIMIT 1',
-          String(fileName || '').split('_')[0], String(req.body?.month || ''));
+      : null;
+    if (!row && fileName) {
+      const candidates = await db.all<any[]>('SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC');
+      for (const candidate of candidates) {
+        const mapped = await mapPlan(candidate);
+        if (mapped.fileName === fileName) { row = candidate; break; }
+      }
+    }
     if (!row) return res.status(404).json({ error: 'Solo se pueden revisar planes enviados.' });
     const allowed = ['Aprobado', 'Con Observaciones', 'Rechazado'];
     if (!allowed.includes(status)) return res.status(400).json({ error: 'Estado de revisión inválido.' });
@@ -394,6 +400,49 @@ async function startServer() {
       'INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user) VALUES (?,?,?,?,0,\'plan_reviewed\',\'especialista\',?)',
       `notif_${randomUUID()}`, `Plan ${row.month}: ${status}`,
       `${req.auth!.name} ha evaluado su plan como "${status}".`, timestamp, row.specialist_name,
+    );
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/plan/delete-month', allowRoles('jefe'), async (req, res) => {
+    const specialist = String(req.body?.especialista || '');
+    const month = String(req.body?.mes || '');
+    if (!specialist || !month) return res.status(400).json({ error: 'Especialista y mes son obligatorios.' });
+    const result = await db.run(
+      'DELETE FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1',
+      specialist, month,
+    );
+    return res.json({ count: result.changes || 0 });
+  });
+
+  app.post('/api/plan/delete-person', allowRoles('jefe'), async (req, res) => {
+    const specialist = String(req.body?.especialista || '');
+    if (!specialist) return res.status(400).json({ error: 'Especialista obligatorio.' });
+    const result = await db.run(
+      'DELETE FROM plans WHERE specialist_name=? AND is_sent_to_boss=1',
+      specialist,
+    );
+    return res.json({ count: result.changes || 0 });
+  });
+
+  app.post('/api/notifications/read/:id', async (req: AuthRequest, res) => {
+    const user = req.auth!;
+    const result = await db.run(
+      `UPDATE notifications SET is_read=1
+       WHERE id=? AND target_role IN (?, 'all')
+       AND (target_user IS NULL OR target_user IN (?,?))`,
+      req.params.id, user.role, user.name, user.email,
+    );
+    if (!result.changes) return res.status(404).json({ error: 'Notificación no encontrada.' });
+    return res.json({ ok: true });
+  });
+
+  app.post('/api/notifications/clear', async (req: AuthRequest, res) => {
+    const user = req.auth!;
+    await db.run(
+      `DELETE FROM notifications WHERE target_role IN (?, 'all')
+       AND (target_user IS NULL OR target_user IN (?,?))`,
+      user.role, user.name, user.email,
     );
     return res.json({ ok: true });
   });
