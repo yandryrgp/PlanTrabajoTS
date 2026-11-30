@@ -20,16 +20,16 @@ TLS_KEY_FILE=certs/plantrabajo-key.pem
 Push API no funciona desde un origen HTTP basado en una IP LAN. Usa un certificado emitido por una CA local y confiado por Windows y Android. Con mkcert, en el PC servidor:
 ```powershell
 mkcert -install
-mkcert -cert-file certs/plantrabajo-cert.pem -key-file certs/plantrabajo-key.pem 192.168.1.100 plantrabajo.local localhost 127.0.0.1
+mkcert -cert-file certs/plantrabajo-cert.pem -key-file certs/plantrabajo-key.pem 192.168.1.100 plantrabajo.home.arpa localhost 127.0.0.1
 ```
-Sustituye la IP por la IP fija/reservada del servidor. Configura el nombre `plantrabajo.local` para resolver a esa IP en la red (DNS local o archivo hosts de cada equipo). Copia la CA raíz de mkcert a Android e instálala como certificado de CA de usuario; protege la clave privada y no la compartas. En Windows, `mkcert -install` instala la CA en el almacén local del equipo.
+Sustituye la IP por la IP fija/reservada del servidor. Configura `plantrabajo.home.arpa` para resolver a esa IP en la red (DNS local o archivo hosts de cada equipo). En cada PC Windows cliente ejecuta `mkcert -install` con la misma CA local. Para Android, consulta la ruta con `mkcert -CAROOT`, copia únicamente `rootCA.pem` al teléfono e instálalo desde Ajustes > Seguridad > Cifrado y credenciales > Instalar un certificado > Certificado de CA. No copies `rootCA-key.pem` ni la clave TLS privada. Protege ambas claves privadas.
 
 ## 3. Instalar y ejecutar
 ```powershell
 npm install
 npm run dev
 ```
-Abre `https://plantrabajo.local:3000` desde Windows y Android. Acepta notificaciones y registra cada dispositivo desde su navegador/PWA. El navegador debe confiar en el certificado.
+Abre `https://plantrabajo.home.arpa:3000` desde Windows y Android. Acepta notificaciones y registra cada dispositivo desde su navegador/PWA. El navegador debe confiar en el certificado.
 
 ## Notas
 - Las suscripciones se guardan en SQLite asociadas al usuario autenticado.
