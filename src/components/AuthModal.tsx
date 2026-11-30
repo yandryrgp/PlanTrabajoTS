@@ -174,6 +174,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => setRole('jefe')}
+                disabled={tab === 'register'}
                 className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                   role === 'jefe'
                     ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 shadow-xs ring-1 ring-violet-500'
