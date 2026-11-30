@@ -61,6 +61,7 @@ export const BossView: React.FC<BossViewProps> = ({
   const [newUserError, setNewUserError] = useState('');
   const [isCreatingUser, setIsCreatingUser] = useState(false);
   const [noticeMsg, setNoticeMsg] = useState<{ type: 'success' | 'warn'; text: string } | null>(null);
+  const [registeredUsers, setRegisteredUsers] = useState<UserAccount[]>(() => sqliteService.getUsers());
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const loadAllData = () => {
@@ -71,6 +72,7 @@ export const BossView: React.FC<BossViewProps> = ({
       setDirectives(SharedStorage.getDirectives());
       setAssignedTasks(SharedStorage.getAssignedTasks());
       setTemplateTasks(SharedStorage.getInternalTaskTemplate());
+      setRegisteredUsers(sqliteService.getUsers());
       setIsRefreshing(false);
     }, 350);
   };
@@ -83,6 +85,7 @@ export const BossView: React.FC<BossViewProps> = ({
       setDirectives(SharedStorage.getDirectives());
       setAssignedTasks(SharedStorage.getAssignedTasks());
       setTemplateTasks(SharedStorage.getInternalTaskTemplate());
+      setRegisteredUsers(sqliteService.getUsers());
     });
   }, []);
 
@@ -107,6 +110,16 @@ export const BossView: React.FC<BossViewProps> = ({
   // Extract unique filters
   const specialistsList = Array.from(new Set(sentPlans.map(p => p.sentBy)));
   const monthsList = Array.from(new Set(sentPlans.map(p => p.plan.mes)));
+
+  // All specialist accounts stored in SQLite (even if they have not submitted plans yet)
+  const dbSpecialistsList = Array.from(
+    new Set(
+      registeredUsers
+        .filter(u => u.role === 'especialista')
+        .map(u => u.name.trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) => a.localeCompare(b, 'es'));
 
   // Filter list
   const filteredLatestPlans = latestPlansList.filter(sp => {
@@ -384,7 +397,7 @@ export const BossView: React.FC<BossViewProps> = ({
           templateTasks={templateTasks}
           onTemplateTasksChange={setTemplateTasks}
           projects={projects}
-          knownSpecialists={specialistsList}
+          knownSpecialists={dbSpecialistsList}
         />
       )}
 

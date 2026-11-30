@@ -1,5 +1,5 @@
 import React from 'react';
-import { Bell, X, Check, Trash2, Megaphone, BookmarkCheck, FileText, CheckCircle2 } from 'lucide-react';
+import { Bell, BellRing, X, Trash2, Megaphone, BookmarkCheck, FileText, CheckCircle2 } from 'lucide-react';
 import { AppNotification, UserAccount } from '../types';
 import { SharedStorage } from '../services/sharedStorage';
 
@@ -32,6 +32,11 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
       SharedStorage.clearAllNotifications();
     }
     onNotificationsChange([]);
+  };
+
+  const handleOpenPushGuide = () => {
+    onClose();
+    window.dispatchEvent(new Event('plantrabajo:open-push-guide'));
   };
 
   const getIconForType = (type: string) => {
@@ -86,6 +91,19 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <X className="w-5 h-5" />
             </button>
           </div>
+        </div>
+
+        {/* Push quick-access bar */}
+        <div className="px-4 py-2.5 bg-blue-50/60 dark:bg-blue-950/25 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+          <span className="text-[11px] text-slate-600 dark:text-slate-300">
+            Recibe avisos en tiempo real sobre cambios de estado aunque minimices la app.
+          </span>
+          <button
+            onClick={handleOpenPushGuide}
+            className="shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+          >
+            <BellRing className="w-3.5 h-3.5" /> Configurar Push
+          </button>
         </div>
 
         {/* Content */}

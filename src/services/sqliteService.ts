@@ -543,6 +543,10 @@ class SQLiteService {
 
   // --- USERS & SECURITY ---
 
+  getUsers(): UserAccount[] {
+    return this.cache.users || [];
+  }
+
   saveUser(user: UserAccount): void {
     const idx = this.cache.users.findIndex((u) => u.email.toLowerCase() === user.email.toLowerCase());
     if (idx >= 0) {
