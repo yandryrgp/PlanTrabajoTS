@@ -1,3 +1,4 @@
+import { apiFetch } from './apiClient';
 import { 
   PlanTrabajo, SentPlan, ProjectCatalogItem, PlanStatus, 
   BossDirective, AssignedTask, InternalTaskTemplateItem, 
@@ -92,7 +93,7 @@ class SQLiteService {
 
   async syncFromServer(): Promise<void> {
     try {
-      const res = await fetch('/api/bootstrap');
+      const res = await apiFetch('/api/bootstrap');
       if (!res.ok) return;
       const data = (await res.json()) as BootstrapPayload;
       this.serverAvailable = true;
@@ -125,11 +126,15 @@ class SQLiteService {
 
   private async postJson(url: string, body?: unknown, method: string = 'POST'): Promise<void> {
     try {
-      await fetch(url, {
+      const response = await apiFetch(url, {
         method,
         headers: { 'Content-Type': 'application/json' },
         body: body !== undefined ? JSON.stringify(body) : undefined,
       });
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        console.error(`API ${url} failed (${response.status}):`, detail.error || response.statusText);
+      }
     } catch {
       // offline fallback relies on localStorage cache
     }
@@ -495,7 +500,7 @@ class SQLiteService {
     dbSizeBytes: number;
   }> {
     try {
-      const res = await fetch('/api/db/stats');
+      const res = await apiFetch('/api/db/stats');
       if (res.ok) {
         return await res.json();
       }
