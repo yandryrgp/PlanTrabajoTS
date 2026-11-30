@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { 
-  Plus, FileSpreadsheet, Download, Upload, Send, FolderKanban, 
+  Plus, FileSpreadsheet, Download, Upload, Send, Save, FolderKanban, 
   Sparkles, Undo2, ArrowUp, ArrowDown, Edit2, Copy, Trash2, 
   Calendar, User, Clock, CheckCircle2, AlertCircle, FileText,
   Megaphone, BookmarkCheck, Check, AlertTriangle, XCircle, ChevronDown, ChevronUp
@@ -47,16 +47,8 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const [editingTask, setEditingTask] = useState<TareaItem | null>(null);
   const [sendStatusMsg, setSendStatusMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [isSendingPlan, setIsSendingPlan] = useState(false);
+  const [isSavingChanges, setIsSavingChanges] = useState(false);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
-
-  useEffect(() => {
-    const handleDraftSaveError = (event: Event) => {
-      const detail = (event as CustomEvent<string>).detail;
-      setAutosaveNotice(`Error al guardar el borrador en el servidor: ${detail || 'Error desconocido.'}`);
-    };
-    window.addEventListener('plantrabajo:draft-save-error', handleDraftSaveError);
-    return () => window.removeEventListener('plantrabajo:draft-save-error', handleDraftSaveError);
-  }, []);
 
   // Directives and Assigned Tasks
   const [directives, setDirectives] = useState<BossDirective[]>([]);
@@ -111,34 +103,6 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     // Server polling updates the shared cache; subscribe to those changes.
     return sqliteService.subscribe(refreshBossData);
   }, [plan.especialista, plan.mes]);
-
-  // Autosave timer every 12 seconds. Confirm the server write before showing success.
-  useEffect(() => {
-    const timer = setInterval(() => {
-      void SharedStorage.saveAutosave(plan).then(() => {
-        setAutosaveNotice(`Guardado confirmado (${new Date().toLocaleTimeString()})`);
-        setTimeout(() => setAutosaveNotice(null), 3500);
-      }).catch((error) => {
-        const message = error instanceof Error ? error.message : 'Error desconocido.';
-        setAutosaveNotice(`No se pudo guardar el borrador: ${message}`);
-        window.dispatchEvent(new CustomEvent('plantrabajo:persistence-error', { detail: message }));
-      });
-    }, 12000);
-    return () => clearInterval(timer);
-  }, [plan]);
-
-  // Check autosave on mount
-  useEffect(() => {
-    const saved = SharedStorage.getAutosave();
-    if (saved && (Date.now() - saved.timestamp < 3600000 * 2)) {
-      const shouldRestore = window.confirm(`Se encontró un autoguardado reciente de "${saved.plan.mes}" (${saved.plan.especialista}). ¿Desea recuperarlo?`);
-      if (shouldRestore) {
-        updatePlan(saved.plan);
-      } else {
-        SharedStorage.clearAutosave();
-      }
-    }
-  }, []);
 
   const handleHeaderChange = (field: 'mes' | 'especialista', val: string) => {
     pushHistory(plan);
@@ -359,6 +323,27 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     }
   };
 
+  // Persist only after an explicit click. Edits remain in React state until then.
+  const handleSavePlan = async () => {
+    if (isSavingChanges || isSendingPlan) return;
+    if (!plan.especialista.trim() || !plan.mes.trim()) {
+      alert('Debe indicar el especialista y el mes antes de guardar.');
+      return;
+    }
+    setIsSavingChanges(true);
+    setSendStatusMsg(null);
+    try {
+      await SharedStorage.saveCurrentPlan(plan);
+      window.dispatchEvent(new CustomEvent('plantrabajo:plan-saved'));
+      setSendStatusMsg({ type: 'success', text: 'Plan guardado correctamente en la base de datos SQLite.' });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : 'Error desconocido.';
+      setSendStatusMsg({ type: 'error', text: 'No se pudo guardar en SQLite. ' + detail });
+    } finally {
+      setIsSavingChanges(false);
+    }
+  };
+
   // Send to the server and show success only after SQLite confirms the submission.
   const handleSendToBoss = async () => {
     if (isSendingPlan) return;
@@ -384,7 +369,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       const detail = err instanceof Error ? err.message : 'Error desconocido de comunicación.';
       setSendStatusMsg({
         type: 'error',
-        text: `No se confirmó el envío. El borrador se conserva en este equipo. ${detail}`
+        text: `No se confirmó el envío. ${detail}`
       });
     } finally {
       setIsSendingPlan(false);
@@ -684,6 +669,15 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
             title="Exportar a PDF (Ctrl+P)"
           >
             <FileText className="w-3.5 h-3.5" /> PDF
+          </button>
+
+          <button
+            onClick={handleSavePlan}
+            disabled={isSavingChanges || isSendingPlan}
+            className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold rounded-xl flex items-center gap-2 transition-colors shadow-sm"
+            title="Guardar cambios en la base de datos SQLite"
+          >
+            <Save className="w-3.5 h-3.5" /> {isSavingChanges ? 'Guardando…' : 'Guardar'}
           </button>
 
           {/* Send to Boss */}
