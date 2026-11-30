@@ -49,7 +49,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
             <div className="flex items-center gap-1.5">
               <h1 className="text-sm font-bold tracking-tight text-white">PlanTrabajo</h1>
               <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                .NET 8
+                v1.0.1
               </span>
             </div>
             <p className="text-[11px] text-slate-400 hidden lg:block">Gestión & Supervisión de Planes</p>
