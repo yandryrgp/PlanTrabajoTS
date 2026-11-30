@@ -8,18 +8,51 @@ import jwt from 'jsonwebtoken';
 import sqlite3 from 'sqlite3';
 import { open, type Database } from 'sqlite';
 import { createServer as createViteServer } from 'vite';
+import { createServer as createHttpsServer } from 'node:https';
+import webpush from 'web-push';
 
 const PORT = Number(process.env.PORT || 3000);
 const DATA_DIR = path.resolve(process.cwd(), 'data');
 const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
 const TOKEN_TTL = '12h';
+const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || '';
+const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '';
+const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@plantrabajo.local';
+const PUSH_ENABLED = Boolean(VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY);
+if (PUSH_ENABLED) webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
 
 type Role = 'jefe' | 'especialista';
 interface AuthPayload { id: string; name: string; email: string; role: Role }
 interface AuthRequest extends Request { auth?: AuthPayload }
 
 let db: Database;
+
+/**
+ * The sqlite package shares one connection across HTTP requests. Keep each
+ * BEGIN/COMMIT sequence exclusive so concurrent requests cannot nest it.
+ */
+let transactionTail: Promise<void> = Promise.resolve();
+
+async function withTransaction<T>(operation: () => Promise<T>): Promise<T> {
+  const previous = transactionTail;
+  let release!: () => void;
+  transactionTail = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+  try {
+    return await withTransaction(async () => {
+      const result = await operation();
+      await db.run('COMMIT');
+      return result;
+    } catch (error) {
+      try { await db.run('ROLLBACK'); }
+      catch (rollbackError) { console.error('[SQLite] Rollback failed:', rollbackError); }
+      throw error;
+    }
+  } finally {
+    release();
+  }
+}
 
 const now = () => new Date().toISOString();
 const slug = (value: string) => value.replace(/[^a-zA-Z0-9-_]/g, '_');
@@ -70,6 +103,13 @@ async function initializeDatabase() {
       id TEXT PRIMARY KEY, proyecto TEXT NOT NULL, tarea TEXT NOT NULL,
       dia TEXT NOT NULL, dependencia TEXT
     );
+    CREATE TABLE IF NOT EXISTS push_subscriptions (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, endpoint TEXT UNIQUE NOT NULL,
+      p256dh TEXT NOT NULL, auth TEXT NOT NULL, user_agent TEXT,
+      created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
+      FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_push_subscriptions_user ON push_subscriptions(user_id);
     CREATE TABLE IF NOT EXISTS notifications (
       id TEXT PRIMARY KEY, title TEXT NOT NULL, message TEXT NOT NULL,
       date TEXT NOT NULL, is_read INTEGER DEFAULT 0, type TEXT NOT NULL,
@@ -140,6 +180,59 @@ function allowRoles(...roles: Role[]) {
     }
     return next();
   };
+}
+
+
+async function sendPushToTarget(
+  targetRole: Role | 'all',
+  targetUser: string | null,
+  title: string,
+  message: string,
+  notificationId: string,
+) {
+  if (!PUSH_ENABLED) return;
+  const recipients = await db.all<any>(
+    `SELECT ps.id,ps.endpoint,ps.p256dh,ps.auth
+     FROM push_subscriptions ps
+     JOIN users u ON u.id=ps.user_id
+     WHERE (u.role=? OR ?='all')
+       AND (? IS NULL OR lower(u.name)=lower(?) OR lower(u.email)=lower(?))`,
+    targetRole, targetRole, targetUser, targetUser, targetUser,
+  );
+  const payload = JSON.stringify({
+    title, body: message, tag: notificationId, url: '/', icon: '/pwa-icon.svg',
+  });
+  await Promise.all(recipients.map(async (recipient: any) => {
+    const subscription = {
+      endpoint: recipient.endpoint,
+      keys: { p256dh: recipient.p256dh, auth: recipient.auth },
+    };
+    try {
+      await webpush.sendNotification(subscription, payload);
+    } catch (error: any) {
+      const statusCode = Number(error?.statusCode || 0);
+      if (statusCode === 404 || statusCode === 410) {
+        await db.run('DELETE FROM push_subscriptions WHERE id=?', recipient.id);
+      } else {
+        console.error('[Push] Delivery failed:', statusCode || error?.message || error);
+      }
+    }
+  }));
+}
+
+async function createNotification(input: {
+  id?: string; title: string; message: string; type: string;
+  targetRole: Role | 'all'; targetUser?: string | null; date?: string;
+}) {
+  const id = input.id || `notif_${randomUUID()}`;
+  const date = input.date || now();
+  const targetUser = input.targetUser || null;
+  await db.run(
+    'INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user) VALUES (?,?,?,?,0,?,?,?)',
+    id, input.title, input.message, date, input.type, input.targetRole, targetUser,
+  );
+  await sendPushToTarget(input.targetRole, targetUser, input.title, input.message, id);
+  return id;
 }
 
 async function getTasks(planId: string) {
@@ -219,12 +312,8 @@ async function saveDraft(req: AuthRequest, res: Response) {
     );
     await db.run('DELETE FROM tasks WHERE plan_id = ?', planId);
     await insertTasks(planId, user.name, plan.tareas);
-    await db.run('COMMIT');
-    return res.json({ ok: true, id: planId, updatedAt: timestamp });
-  } catch (error) {
-    await db.run('ROLLBACK');
-    throw error;
-  }
+      return res.json({ ok: true, id: planId, updatedAt: timestamp });
+    });
 }
 
 async function submitPlan(req: AuthRequest, res: Response) {
@@ -243,8 +332,7 @@ async function submitPlan(req: AuthRequest, res: Response) {
   const id = `sent_${randomUUID()}`;
   const fileName = `${slug(user.name)}_${slug(month)}_v${version}.json`;
 
-  await db.run('BEGIN IMMEDIATE');
-  try {
+  return await withTransaction(async () => {
     await db.run(
       `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
        VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
@@ -254,18 +342,14 @@ async function submitPlan(req: AuthRequest, res: Response) {
     const draftId = `draft_${user.id}_${slug(month)}`;
     await db.run('DELETE FROM tasks WHERE plan_id=?', draftId);
     await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=0', draftId);
-    await db.run('COMMIT');
-  } catch (error) {
-    await db.run('ROLLBACK');
-    throw error;
-  }
+      
+    });
 
-  await db.run(
-    `INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user)
-     VALUES (?,?,?,?,0,'plan_sent','jefe',NULL)`,
-    `notif_${randomUUID()}`, `Nuevo Plan Recibido (v${version})`,
-    `${user.name} ha remitido su plan para ${month} (${plan.tareas.length} tareas).`, timestamp,
-  );
+  await createNotification({
+    title: `Nuevo Plan Recibido (v${version})`,
+    message: `${user.name} ha remitido su plan para ${month} (${plan.tareas.length} tareas).`,
+    type: 'plan_sent', targetRole: 'jefe', date: timestamp,
+  });
 
   const sentPlan = await mapPlan(await db.get('SELECT * FROM plans WHERE id = ?', id));
   return res.status(201).json({ ...sentPlan, fileName });
@@ -357,6 +441,38 @@ async function startServer() {
 
   app.use('/api', authenticate);
 
+  app.get('/api/push/config', (_req, res) => {
+    return res.json({ enabled: PUSH_ENABLED, publicKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : null });
+  });
+
+  app.post('/api/push/subscribe', async (req: AuthRequest, res) => {
+    if (!PUSH_ENABLED) return res.status(503).json({ error: 'Push no está configurado en el servidor. Configure las claves VAPID.' });
+    const subscription = req.body?.subscription;
+    const endpoint = String(subscription?.endpoint || '');
+    const p256dh = String(subscription?.keys?.p256dh || '');
+    const auth = String(subscription?.keys?.auth || '');
+    if (!endpoint.startsWith('https://') || !p256dh || !auth) {
+      return res.status(400).json({ error: 'Suscripción Push inválida.' });
+    }
+    const timestamp = now();
+    await db.run(
+      `INSERT INTO push_subscriptions(id,user_id,endpoint,p256dh,auth,user_agent,created_at,updated_at)
+       VALUES(?,?,?,?,?,?,?,?)
+       ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id,p256dh=excluded.p256dh,
+         auth=excluded.auth,user_agent=excluded.user_agent,updated_at=excluded.updated_at`,
+      `push_${randomUUID()}`, req.auth!.id, endpoint, p256dh, auth,
+      String(req.headers['user-agent'] || '').slice(0, 500), timestamp, timestamp,
+    );
+    return res.status(201).json({ ok: true });
+  });
+
+  app.delete('/api/push/subscribe', async (req: AuthRequest, res) => {
+    const endpoint = String(req.body?.endpoint || '');
+    if (!endpoint) return res.status(400).json({ error: 'Endpoint obligatorio.' });
+    await db.run('DELETE FROM push_subscriptions WHERE endpoint=? AND user_id=?', endpoint, req.auth!.id);
+    return res.json({ ok: true });
+  });
+
   app.get('/api/bootstrap', async (req: AuthRequest, res) => res.json(await getBootstrap(req)));
 
   app.get('/api/plan/mine', allowRoles('especialista'), async (req: AuthRequest, res) => {
@@ -429,15 +545,14 @@ async function startServer() {
     const month = String(req.body?.mes || '');
     if (!specialist || !month) return res.status(400).json({ error: 'Especialista y mes son obligatorios.' });
     const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1', specialist, month);
-    await db.run('BEGIN IMMEDIATE');
-    try {
+    return await withTransaction(async () => {
       for (const item of targets) {
         await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=1', item.id);
       }
-      await db.run('COMMIT');
-    } catch (error) { await db.run('ROLLBACK'); throw error; }
+      
+    });
     return res.json({ count: targets.length });
   });
 
@@ -445,15 +560,14 @@ async function startServer() {
     const specialist = String(req.body?.especialista || '');
     if (!specialist) return res.status(400).json({ error: 'Especialista obligatorio.' });
     const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND is_sent_to_boss=1', specialist);
-    await db.run('BEGIN IMMEDIATE');
-    try {
+    return await withTransaction(async () => {
       for (const item of targets) {
         await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
         await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=1', item.id);
       }
-      await db.run('COMMIT');
-    } catch (error) { await db.run('ROLLBACK'); throw error; }
+      
+    });
     return res.json({ count: targets.length });
   });
 
@@ -481,13 +595,11 @@ async function startServer() {
 
   app.put('/api/projects', allowRoles('jefe'), async (req, res) => {
     const projects = Array.isArray(req.body) ? req.body : [];
-    await db.run('BEGIN IMMEDIATE');
-    try {
+    return await withTransaction(async () => {
       await db.run('DELETE FROM projects');
       for (const p of projects) await db.run('INSERT INTO projects(id,name) VALUES(?,?)', String(p.id), String(p.name));
-      await db.run('COMMIT');
       return res.json({ ok: true });
-    } catch (error) { await db.run('ROLLBACK'); throw error; }
+    });
   });
 
   app.post('/api/directives', allowRoles('jefe'), async (req: AuthRequest, res) => {
@@ -503,12 +615,10 @@ async function startServer() {
       'INSERT INTO directives(id,title,content,date,priority,active) VALUES(?,?,?,?,?,1)',
       id, title, content, timestamp, priority,
     );
-    await db.run(
-      `INSERT INTO notifications(id,title,message,date,is_read,type,target_role,target_user)
-       VALUES(?,?,?,?,0,'directive','especialista',NULL)`,
-      `notif_${randomUUID()}`, `Nueva orientación de Jefatura: ${title}`,
-      content.slice(0, 120), timestamp,
-    );
+    await createNotification({
+      title: `Nueva orientación de Jefatura: ${title}`,
+      message: content.slice(0, 120), type: 'directive', targetRole: 'especialista', date: timestamp,
+    });
     return res.status(201).json({ id, title, content, date: timestamp, priority, active: true });
   });
 
@@ -533,13 +643,12 @@ async function startServer() {
       id, target, proyecto, tarea, dia, String(task.dependencia || 'Ninguna'),
       timestamp, req.auth!.name, priority,
     );
-    await db.run(
-      `INSERT INTO notifications(id,title,message,date,is_read,type,target_role,target_user)
-       VALUES(?,?,?,?,0,'task_assigned','especialista',?)`,
-      `notif_${randomUUID()}`,
-      `Tarea asignada por Jefatura (${target === 'ALL' ? 'Todos los especialistas' : target})`,
-      `${proyecto}: ${tarea} (${dia} días)`, timestamp, target === 'ALL' ? null : target,
-    );
+    await createNotification({
+      title: `Tarea asignada por Jefatura (${target === 'ALL' ? 'Todos los especialistas' : target})`,
+      message: `${proyecto}: ${tarea} (${dia} días)`,
+      type: 'task_assigned', targetRole: 'especialista',
+      targetUser: target === 'ALL' ? null : target, date: timestamp,
+    });
     return res.status(201).json({
       id, targetSpecialist: target, proyecto, tarea, dia,
       dependencia: String(task.dependencia || 'Ninguna'), createdAt: timestamp,
@@ -554,8 +663,7 @@ async function startServer() {
 
   app.put('/api/template-tasks', allowRoles('jefe'), async (req, res) => {
     const templates = Array.isArray(req.body) ? req.body : [];
-    await db.run('BEGIN IMMEDIATE');
-    try {
+    return await withTransaction(async () => {
       await db.run('DELETE FROM template_tasks');
       for (const item of templates) {
         await db.run(
@@ -564,9 +672,8 @@ async function startServer() {
           String(item.tarea || ''), String(item.dia || ''), String(item.dependencia || 'Ninguna'),
         );
       }
-      await db.run('COMMIT');
       return res.json({ ok: true });
-    } catch (error) { await db.run('ROLLBACK'); throw error; }
+    });
   });
 
   app.post('/api/security/boss-password', allowRoles('jefe'), async (req, res) => {
@@ -605,13 +712,24 @@ async function startServer() {
     if (!res.headersSent) res.status(500).json({ error: 'Error interno del servidor.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`PlanTrabajo API: http://localhost:${PORT}`);
+  const certPath = process.env.TLS_CERT_FILE;
+  const keyPath = process.env.TLS_KEY_FILE;
+  const onListening = () => {
+    const protocol = certPath && keyPath ? 'https' : 'http';
+    console.log(`PlanTrabajo API: ${protocol}://localhost:${PORT}`);
     console.log(`SQLite (sqlite3): ${DB_PATH}`);
     if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
       console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
     }
-  });
+  };
+  if (certPath && keyPath) {
+    const cert = fs.readFileSync(path.resolve(certPath));
+    const key = fs.readFileSync(path.resolve(keyPath));
+    createHttpsServer({ cert, key }, app).listen(PORT, '0.0.0.0', onListening);
+  } else {
+    app.listen(PORT, '0.0.0.0', onListening);
+    if (PUSH_ENABLED) console.warn('[Push] Push API requiere HTTPS en los dispositivos cliente (localhost es excepción).');
+  }
 }
 
 startServer().catch((error) => {
