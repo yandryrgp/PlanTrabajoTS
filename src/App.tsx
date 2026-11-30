@@ -2,7 +2,6 @@ import React, { useState, useEffect } from 'react';
 import { HeaderBar } from './components/HeaderBar';
 import { SpecialistView } from './components/SpecialistView';
 import { BossView } from './components/BossView';
-import { SqliteDatabaseModal } from './components/SqliteDatabaseModal';
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { BossPasswordModal } from './components/BossPasswordModal';
 import { NotificationsModal } from './components/NotificationsModal';
@@ -55,7 +54,6 @@ export default function App() {
   });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
-  const [isSharedSettingsOpen, setIsSharedSettingsOpen] = useState(false);
   const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
   const [isDarkMode, setIsDarkMode] = useState<boolean>(true);
 
@@ -332,7 +330,6 @@ export default function App() {
         activeProfile={activeProfile}
         onSelectProfile={handleSelectProfile}
         sharedFolderPath={sharedFolderPath}
-        onOpenSharedSettings={() => setIsSharedSettingsOpen(true)}
         onOpenShortcuts={() => setIsShortcutsOpen(true)}
         onOpenNotifications={() => setIsNotificationsOpen(true)}
         unreadCount={unreadCount}
@@ -390,11 +387,6 @@ export default function App() {
         notifications={notifications}
         onNotificationsChange={setNotifications}
         currentUser={currentUser}
-      />
-
-      <SqliteDatabaseModal
-        isOpen={isSharedSettingsOpen}
-        onClose={() => setIsSharedSettingsOpen(false)}
       />
 
       <KeyboardShortcutsModal
