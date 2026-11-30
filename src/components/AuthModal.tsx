@@ -40,14 +40,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   if (!isOpen) return null;
 
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!loginEmail.trim() || !loginPassword.trim()) {
       setErrorMsg('Por favor complete su correo y contraseña.');
       return;
     }
 
-    const res = AuthService.login(loginEmail, loginPassword);
+    const res = await AuthService.login(loginEmail, loginPassword);
     if (res.user) {
       setErrorMsg('');
       onSuccess(res.user);
@@ -56,14 +56,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleRegisterSubmit = (e: React.FormEvent) => {
+  const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
       setErrorMsg('Debe completar el nombre, correo y contraseña.');
       return;
     }
 
-    const res = AuthService.register({
+    const res = await AuthService.register({
       name: regName,
       email: regEmail,
       password: regPassword,
