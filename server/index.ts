@@ -263,7 +263,9 @@ async function getBootstrap(req: AuthRequest) {
   const user = req.auth!;
   const projects = await db.all('SELECT id,name FROM projects ORDER BY name');
   const directives = await db.all(`SELECT id,title,content,date,priority,active FROM directives WHERE active=1 ORDER BY date DESC`);
-  const assignedTasks = user.role === 'jefe'\n    ? await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks ORDER BY created_at DESC`)\n    : await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks WHERE target_specialist='ALL' OR target_specialist=? ORDER BY created_at DESC`, user.name);
+  const assignedTasks = user.role === 'jefe'
+    ? await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks ORDER BY created_at DESC`)
+    : await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks WHERE target_specialist='ALL' OR target_specialist=? ORDER BY created_at DESC`, user.name);
   const templateTasks = await db.all(`SELECT id,proyecto,tarea,dia,dependencia FROM template_tasks`);
   const notifications = await db.all<any>(
     `SELECT id,title,message,date,is_read AS isRead,type,target_role AS targetRole,target_user AS targetUser
