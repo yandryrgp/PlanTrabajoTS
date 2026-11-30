@@ -189,7 +189,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <input
                   type="text"
                   required
-                  placeholder={role === 'especialista' ? 'carlos@empresa.cu o Ing. Carlos Mendoza' : 'jefe@empresa.cu o jefe'}
+                  placeholder={role === 'especialista' ? 'correo@empresa.cu o nombre completo' : 'correo del Jefe o jefe'}
                   value={loginEmail}
                   onChange={(e) => { setLoginEmail(e.target.value); setErrorMsg(''); }}
                   className="w-full px-3.5 py-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
