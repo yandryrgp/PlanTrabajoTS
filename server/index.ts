@@ -156,7 +156,7 @@ async function initializeDatabase() {
     const names = demoNames.map(() => '?').join(',');
     const emails = demoEmails.map(() => '?').join(',');
     await db.run(`DELETE FROM plans WHERE specialist_name IN (${names})`, ...demoNames);
-    await db.run(`DELETE FROM assigned_tasks WHERE target_specialist IN (${names})`, ...demoNames);
+    await db.run(`DELETE FROM assigned_tasks WHERE target_specialist IN (${names}) OR assigned_by IN (${names})`, ...demoNames, ...demoNames);
     await db.run(`DELETE FROM notifications WHERE target_user IN (${names},${emails})`, ...demoNames, ...demoEmails);
     await db.run(`DELETE FROM users WHERE id IN ('u_carlos','u_ana','u_jefe') OR lower(email) IN (${emails})`, ...demoEmails);
   });
