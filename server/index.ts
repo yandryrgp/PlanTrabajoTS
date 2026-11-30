@@ -408,21 +408,33 @@ async function startServer() {
     const specialist = String(req.body?.especialista || '');
     const month = String(req.body?.mes || '');
     if (!specialist || !month) return res.status(400).json({ error: 'Especialista y mes son obligatorios.' });
-    const result = await db.run(
-      'DELETE FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1',
-      specialist, month,
-    );
-    return res.json({ count: result.changes || 0 });
+    const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1', specialist, month);
+    await db.run('BEGIN IMMEDIATE');
+    try {
+      for (const item of targets) {
+        await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
+        await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
+        await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=1', item.id);
+      }
+      await db.run('COMMIT');
+    } catch (error) { await db.run('ROLLBACK'); throw error; }
+    return res.json({ count: targets.length });
   });
 
   app.post('/api/plan/delete-person', allowRoles('jefe'), async (req, res) => {
     const specialist = String(req.body?.especialista || '');
     if (!specialist) return res.status(400).json({ error: 'Especialista obligatorio.' });
-    const result = await db.run(
-      'DELETE FROM plans WHERE specialist_name=? AND is_sent_to_boss=1',
-      specialist,
-    );
-    return res.json({ count: result.changes || 0 });
+    const targets = await db.all<any>('SELECT id FROM plans WHERE specialist_name=? AND is_sent_to_boss=1', specialist);
+    await db.run('BEGIN IMMEDIATE');
+    try {
+      for (const item of targets) {
+        await db.run('DELETE FROM tasks WHERE plan_id=?', item.id);
+        await db.run('DELETE FROM plan_reviews WHERE plan_id=?', item.id);
+        await db.run('DELETE FROM plans WHERE id=? AND is_sent_to_boss=1', item.id);
+      }
+      await db.run('COMMIT');
+    } catch (error) { await db.run('ROLLBACK'); throw error; }
+    return res.json({ count: targets.length });
   });
 
   app.post('/api/notifications/read/:id', async (req: AuthRequest, res) => {
