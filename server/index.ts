@@ -301,8 +301,7 @@ async function saveDraft(req: AuthRequest, res: Response) {
   }
   const planId = `draft_${user.id}_${slug(String(plan.mes))}`;
   const timestamp = now();
-  await db.run('BEGIN IMMEDIATE');
-  try {
+  return withTransaction(async () => {
     const existing = await db.get<any>('SELECT created_at FROM plans WHERE id = ?', planId);
     await db.run(
       `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,created_at,updated_at)
@@ -313,8 +312,8 @@ async function saveDraft(req: AuthRequest, res: Response) {
     );
     await db.run('DELETE FROM tasks WHERE plan_id = ?', planId);
     await insertTasks(planId, user.name, plan.tareas);
-      return res.json({ ok: true, id: planId, updatedAt: timestamp });
-    });
+    return res.json({ ok: true, id: planId, updatedAt: timestamp });
+  });
 }
 
 async function submitPlan(req: AuthRequest, res: Response) {
