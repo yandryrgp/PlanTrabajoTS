@@ -189,17 +189,26 @@ export default function App() {
 
   const handleAuthSuccess = async (user: UserAccount) => {
     try {
+      if (user.mustChangePassword) {
+        setHasUnsavedPlanChanges(false);
+        setCurrentUser(user);
+        setIsPasswordChangeRequired(true);
+        setIsAuthModalOpen(false);
+        setIsBossUnlocked(user.role === 'jefe');
+        setActiveProfile(user.role === 'jefe' ? 'jefe' : 'especialista');
+        return;
+      }
+
       // Wait for any bootstrap started by the previous session, then fetch
       // the snapshot using the newly authenticated user's token.
       await sqliteService.refreshForCurrentUser();
 
-      // Never carry the previous specialist's in-memory plan into this session.
       setHasUnsavedPlanChanges(false);
       setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(user));
       setCurrentUser(user);
-      setIsPasswordChangeRequired(Boolean(user.mustChangePassword));
+      setIsPasswordChangeRequired(false);
       setIsAuthModalOpen(false);
 
       if (user.role === 'jefe') {
@@ -221,13 +230,22 @@ export default function App() {
     }
   };
 
-  const handlePasswordChanged = () => {
-    if (currentUser) {
-      const updatedUser = { ...currentUser, mustChangePassword: false };
-      AuthService.setCurrentUser(updatedUser);
-      setCurrentUser(updatedUser);
+  const handlePasswordChanged = async () => {
+    try {
+      await sqliteService.refreshForCurrentUser();
+      if (currentUser) {
+        const updatedUser = { ...currentUser, mustChangePassword: false };
+        AuthService.setCurrentUser(updatedUser);
+        setCurrentUser(updatedUser);
+        setProjects(SharedStorage.getProjects());
+        setCurrentPlan(SharedStorage.getCurrentPlan(updatedUser.name));
+        setNotifications(SharedStorage.getNotificationsForUser(updatedUser));
+      }
+      setIsPasswordChangeRequired(false);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'Error desconocido.';
+      window.alert(`No se pudieron cargar los datos después de cambiar la contraseña. ${detail}`);
     }
-    setIsPasswordChangeRequired(false);
   };
 
   const handleLogout = async () => {
