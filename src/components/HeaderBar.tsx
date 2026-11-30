@@ -9,7 +9,6 @@ interface HeaderBarProps {
   activeProfile: 'especialista' | 'jefe';
   onSelectProfile: (profile: 'especialista' | 'jefe') => void;
   sharedFolderPath: string;
-  onOpenSharedSettings: () => void;
   onOpenShortcuts: () => void;
   onOpenNotifications: () => void;
   unreadCount: number;
@@ -25,7 +24,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   activeProfile,
   onSelectProfile,
   sharedFolderPath,
-  onOpenSharedSettings,
   onOpenShortcuts,
   onOpenNotifications,
   unreadCount,
@@ -135,16 +133,6 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
-          </button>
-
-          {/* SQLite Database indicator */}
-          <button
-            onClick={onOpenSharedSettings}
-            className="hidden xl:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700 text-xs text-slate-300 transition-colors"
-            title="Base de datos SQLite: plantrabajo.db (Haga clic para ver tablas y descargar .db)"
-          >
-            <Database className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
-            <span className="font-mono text-[11px]">plantrabajo.db</span>
           </button>
 
           {/* Shortcuts Help */}
