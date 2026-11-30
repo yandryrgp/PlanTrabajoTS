@@ -1,0 +1,452 @@
+import express, { type NextFunction, type Request, type Response } from 'express';
+import path from 'node:path';
+import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcryptjs';
+import jwt from 'jsonwebtoken';
+import sqlite3 from 'sqlite3';
+import { open, type Database } from 'sqlite';
+import { createServer as createViteServer } from 'vite';
+
+const PORT = Number(process.env.PORT || 3000);
+const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
+const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
+const TOKEN_TTL = '12h';
+
+type Role = 'jefe' | 'especialista';
+interface AuthPayload { id: string; name: string; email: string; role: Role }
+interface AuthRequest extends Request { auth?: AuthPayload }
+
+let db: Database;
+
+const now = () => new Date().toISOString();
+const slug = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9_-]/g, '_');
+const publicUser = (u: any) => ({
+  id: u.id, name: u.name, email: u.email, role: u.role,
+  title: u.title || undefined, department: u.department || undefined,
+  createdAt: u.created_at,
+});
+
+async function initializeDatabase() {
+  fs.mkdirSync(DATA_DIR, { recursive: true });
+  db = await open({ filename: DB_PATH, driver: sqlite3.Database });
+  await db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
+  await db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+      password TEXT NOT NULL, role TEXT NOT NULL, title TEXT, department TEXT,
+      created_at TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS plans (
+      id TEXT PRIMARY KEY, specialist_name TEXT NOT NULL, month TEXT NOT NULL,
+      schema_version INTEGER DEFAULT 1, status TEXT DEFAULT 'Borrador',
+      is_sent_to_boss INTEGER DEFAULT 0, version INTEGER DEFAULT 1,
+      sent_at TEXT, created_at TEXT, updated_at TEXT
+    );
+    CREATE TABLE IF NOT EXISTS tasks (
+      id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, no INTEGER NOT NULL,
+      especialista TEXT NOT NULL, proyecto TEXT NOT NULL, tarea TEXT NOT NULL,
+      dia TEXT NOT NULL, dependencia TEXT, assigned_task_id TEXT,
+      FOREIGN KEY(plan_id) REFERENCES plans(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS plan_reviews (
+      id TEXT PRIMARY KEY, plan_id TEXT NOT NULL, author TEXT NOT NULL,
+      date TEXT NOT NULL, comment TEXT NOT NULL, status_change TEXT,
+      FOREIGN KEY(plan_id) REFERENCES plans(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+    CREATE TABLE IF NOT EXISTS directives (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, content TEXT NOT NULL,
+      date TEXT NOT NULL, priority TEXT NOT NULL, active INTEGER DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS assigned_tasks (
+      id TEXT PRIMARY KEY, target_specialist TEXT NOT NULL, proyecto TEXT NOT NULL,
+      tarea TEXT NOT NULL, dia TEXT NOT NULL, dependencia TEXT, created_at TEXT NOT NULL,
+      assigned_by TEXT NOT NULL, priority TEXT DEFAULT 'normal'
+    );
+    CREATE TABLE IF NOT EXISTS template_tasks (
+      id TEXT PRIMARY KEY, proyecto TEXT NOT NULL, tarea TEXT NOT NULL,
+      dia TEXT NOT NULL, dependencia TEXT
+    );
+    CREATE TABLE IF NOT EXISTS notifications (
+      id TEXT PRIMARY KEY, title TEXT NOT NULL, message TEXT NOT NULL,
+      date TEXT NOT NULL, is_read INTEGER DEFAULT 0, type TEXT NOT NULL,
+      target_role TEXT NOT NULL, target_user TEXT
+    );
+  `);
+
+  const usersCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM users');
+  if (!usersCount?.count) {
+    const seed = [
+      ['u_carlos', 'Ing. Carlos Mendoza', 'carlos@empresa.cu', '1234', 'especialista', 'Especialista Principal en Desarrollo', 'Departamento de Tecnología e Innovación'],
+      ['u_ana', 'Lic. Ana Pérez', 'ana@empresa.cu', '1234', 'especialista', 'Especialista en Gestión de Procesos', 'Departamento de Calidad y Procesos'],
+      ['u_jefe', 'Ing. Roberto Gómez', 'jefe@empresa.cu', 'jefe', 'jefe', 'Jefe de Operaciones y Planificación', 'Dirección General de Operaciones'],
+    ];
+    for (const [id, name, email, password, role, title, department] of seed) {
+      await db.run(
+        'INSERT INTO users (id,name,email,password,role,title,department,created_at) VALUES (?,?,?,?,?,?,?,?)',
+        id, name, email, bcrypt.hashSync(password, 12), role, title, department, now(),
+      );
+    }
+  } else {
+    // Migrate existing sql.js database passwords from plain text to bcrypt hashes.
+    const users = await db.all<any[]>('SELECT id,password FROM users');
+    for (const user of users) {
+      if (!/^\$2[aby]\$/.test(user.password || '')) {
+        await db.run('UPDATE users SET password = ? WHERE id = ?', bcrypt.hashSync(String(user.password || ''), 12), user.id);
+      }
+    }
+  }
+
+  const projectCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM projects');
+  if (!projectCount?.count) {
+    const projects = ['Desarrollo de Software', 'Optimización de Procesos', 'Tareas Internas', 'Soporte Técnico y Mantenimiento', 'Auditoría y Control'];
+    for (const [index, name] of projects.entries()) {
+      await db.run('INSERT INTO projects (id,name) VALUES (?,?)', `p${index + 1}`, name);
+    }
+  }
+  const templateCount = await db.get<{ count: number }>('SELECT COUNT(*) AS count FROM template_tasks');
+  if (!templateCount?.count) {
+    const templates = [
+      ['tmpl_1', 'Tareas Internas', 'Consejo técnico', '1/2', 'Ninguna'],
+      ['tmpl_2', 'Tareas Internas', 'Revisión de plan de trabajo', '1/2', 'Ninguna'],
+      ['tmpl_3', 'Tareas Internas', 'Matutino viernes', '1/2', 'Ninguna'],
+      ['tmpl_4', 'Tareas Internas', 'Reunión de oficiales, UJC', '1/2', 'Ninguna'],
+    ];
+    for (const row of templates) {
+      await db.run('INSERT INTO template_tasks (id,proyecto,tarea,dia,dependencia) VALUES (?,?,?,?,?)', ...row);
+    }
+  }
+}
+
+function authenticate(req: AuthRequest, res: Response, next: NextFunction) {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
+  if (!token) return res.status(401).json({ error: 'Autenticación requerida.' });
+  try {
+    req.auth = jwt.verify(token, JWT_SECRET) as AuthPayload;
+    return next();
+  } catch {
+    return res.status(401).json({ error: 'Sesión inválida o expirada.' });
+  }
+}
+
+function allowRoles(...roles: Role[]) {
+  return (req: AuthRequest, res: Response, next: NextFunction) => {
+    if (!req.auth || !roles.includes(req.auth.role)) {
+      return res.status(403).json({ error: 'No tiene permisos para esta operación.' });
+    }
+    return next();
+  };
+}
+
+async function getTasks(planId: string) {
+  const rows = await db.all<any[]>('SELECT * FROM tasks WHERE plan_id = ? ORDER BY no ASC', planId);
+  return rows.map((r) => ({
+    id: r.id, no: r.no, especialista: r.especialista, proyecto: r.proyecto,
+    tarea: r.tarea, dia: r.dia, dependencia: r.dependencia || 'Ninguna',
+    assignedTaskId: r.assigned_task_id || undefined,
+  }));
+}
+
+async function getReviews(planId: string) {
+  const rows = await db.all<any[]>('SELECT * FROM plan_reviews WHERE plan_id = ? ORDER BY date ASC', planId);
+  return rows.map((r) => ({
+    id: r.id, author: r.author, date: r.date, text: r.comment,
+    statusChange: r.status_change || undefined,
+  }));
+}
+
+async function mapPlan(row: any) {
+  const tareas = await getTasks(row.id);
+  const comments = await getReviews(row.id);
+  const version = Number(row.version || 1);
+  const fileName = `${slug(row.specialist_name)}_${slug(row.month)}_v${version}.json`;
+  const plan = {
+    schemaVersion: Number(row.schema_version || 1), mes: row.month,
+    especialista: row.specialist_name, status: row.status, tareas, comments,
+  };
+  return {
+    schemaVersion: Number(row.schema_version || 1), sentBy: row.specialist_name,
+    sentAt: row.sent_at || row.created_at, mode: 'Especialista',
+    fileName, version, status: row.status || 'Enviado', comments, plan,
+    id: row.id,
+  };
+}
+
+async function insertTasks(planId: string, specialist: string, tasks: any[] = []) {
+  for (const [index, task] of tasks.entries()) {
+    await db.run(
+      `INSERT INTO tasks (id,plan_id,no,especialista,proyecto,tarea,dia,dependencia,assigned_task_id)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+      task.id || `task_${randomUUID()}`, planId, index + 1, specialist,
+      String(task.proyecto || ''), String(task.tarea || ''), String(task.dia || ''),
+      String(task.dependencia || 'Ninguna'), task.assignedTaskId || null,
+    );
+  }
+}
+
+async function saveDraft(req: AuthRequest, res: Response) {
+  const user = req.auth!;
+  const plan = req.body || {};
+  if (!plan.mes || !Array.isArray(plan.tareas)) {
+    return res.status(400).json({ error: 'El plan debe incluir mes y tareas.' });
+  }
+  const planId = `draft_${user.id}_${slug(String(plan.mes))}`;
+  const timestamp = now();
+  await db.run('BEGIN IMMEDIATE');
+  try {
+    const existing = await db.get<any>('SELECT created_at FROM plans WHERE id = ?', planId);
+    await db.run(
+      `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,created_at,updated_at)
+       VALUES (?,?,?,?, 'Borrador',0,1,?,?)
+       ON CONFLICT(id) DO UPDATE SET schema_version=excluded.schema_version,status='Borrador',updated_at=excluded.updated_at`,
+      planId, user.name, String(plan.mes), Number(plan.schemaVersion || 1),
+      existing?.created_at || timestamp, timestamp,
+    );
+    await db.run('DELETE FROM tasks WHERE plan_id = ?', planId);
+    await insertTasks(planId, user.name, plan.tareas);
+    await db.run('COMMIT');
+    return res.json({ ok: true, id: planId, updatedAt: timestamp });
+  } catch (error) {
+    await db.run('ROLLBACK');
+    throw error;
+  }
+}
+
+async function submitPlan(req: AuthRequest, res: Response) {
+  const user = req.auth!;
+  const plan = req.body || {};
+  if (!plan.mes || !Array.isArray(plan.tareas) || plan.tareas.length === 0) {
+    return res.status(400).json({ error: 'El plan debe incluir mes y al menos una tarea.' });
+  }
+  const month = String(plan.mes);
+  const timestamp = now();
+  const count = await db.get<{ count: number }>(
+    'SELECT COUNT(*) AS count FROM plans WHERE specialist_name = ? AND month = ? AND is_sent_to_boss = 1',
+    user.name, month,
+  );
+  const version = Number(count?.count || 0) + 1;
+  const id = `sent_${randomUUID()}`;
+  const fileName = `${slug(user.name)}_${slug(month)}_v${version}.json`;
+
+  await db.run('BEGIN IMMEDIATE');
+  try {
+    await db.run(
+      `INSERT INTO plans (id,specialist_name,month,schema_version,status,is_sent_to_boss,version,sent_at,created_at,updated_at)
+       VALUES (?,?,?,?, 'Enviado',1,?,?,?,?)`,
+      id, user.name, month, Number(plan.schemaVersion || 1), version, timestamp, timestamp, timestamp,
+    );
+    await insertTasks(id, user.name, plan.tareas);
+    await db.run('COMMIT');
+  } catch (error) {
+    await db.run('ROLLBACK');
+    throw error;
+  }
+
+  await db.run(
+    `INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user)
+     VALUES (?,?,?,?,0,'plan_sent','jefe',NULL)`,
+    `notif_${randomUUID()}`, `Nuevo Plan Recibido (v${version})`,
+    `${user.name} ha remitido su plan para ${month} (${plan.tareas.length} tareas).`, timestamp,
+  );
+
+  const sentPlan = await mapPlan(await db.get('SELECT * FROM plans WHERE id = ?', id));
+  return res.status(201).json({ ...sentPlan, fileName });
+}
+
+async function getBootstrap(req: AuthRequest) {
+  const user = req.auth!;
+  const projects = await db.all('SELECT id,name FROM projects ORDER BY name');
+  const directives = await db.all(`SELECT id,title,content,date,priority,active FROM directives WHERE active=1 ORDER BY date DESC`);
+  const assignedTasks = await db.all(`SELECT id,target_specialist AS targetSpecialist,proyecto,tarea,dia,dependencia,created_at AS createdAt,assigned_by AS assignedBy,priority FROM assigned_tasks ORDER BY created_at DESC`);
+  const templateTasks = await db.all(`SELECT id,proyecto,tarea,dia,dependencia FROM template_tasks`);
+  const notifications = await db.all<any[]>(
+    `SELECT id,title,message,date,is_read AS isRead,type,target_role AS targetRole,target_user AS targetUser
+     FROM notifications WHERE target_role IN (?, 'all') AND (target_user IS NULL OR target_user IN (?,?))
+     ORDER BY date DESC LIMIT 100`,
+    user.role, user.name, user.email,
+  );
+  const planRows = user.role === 'jefe'
+    ? await db.all<any[]>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`)
+    : await db.all<any[]>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`, user.name);
+  const sentPlans = await Promise.all(planRows.map(mapPlan));
+  const drafts = user.role === 'especialista'
+    ? await db.all<any[]>(`SELECT * FROM plans WHERE specialist_name=? AND is_sent_to_boss=0 ORDER BY updated_at DESC`, user.name)
+    : [];
+  const mappedDrafts = await Promise.all(drafts.map(async (row) => ({
+    schemaVersion: Number(row.schema_version || 1), mes: row.month, especialista: row.specialist_name,
+    status: row.status, tareas: await getTasks(row.id), comments: await getReviews(row.id),
+    createdAt: row.created_at, updatedAt: row.updated_at,
+  })));
+  return {
+    dbPath: DB_PATH, users: [publicUser(await db.get('SELECT * FROM users WHERE id=?', user.id))],
+    projects, directives, assignedTasks, templateTasks, sentPlans, drafts: mappedDrafts,
+    notifications: notifications.map((n: any) => ({ ...n, read: Boolean(n.isRead) })),
+  };
+}
+
+async function startServer() {
+  await initializeDatabase();
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '2mb' }));
+
+  app.get('/api/health', (_req, res) => res.json({ ok: true, database: path.basename(DB_PATH) }));
+
+  app.post('/api/auth/login', async (req, res) => {
+    const identifier = String(req.body?.identifier || '').trim().toLowerCase();
+    const password = String(req.body?.password || '');
+    if (!identifier || !password) return res.status(400).json({ error: 'Indique usuario y contraseña.' });
+    const user = await db.get<any>(
+      'SELECT * FROM users WHERE lower(email)=? OR lower(name)=? LIMIT 1', identifier, identifier,
+    );
+    if (!user || !bcrypt.compareSync(password, user.password)) {
+      return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
+    }
+    const payload: AuthPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL });
+    return res.json({ token, user: publicUser(user) });
+  });
+
+  app.post('/api/auth/register', async (req, res) => {
+    const { name, email, password, title, department } = req.body || {};
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPassword = String(password || '');
+    if (!cleanName || !cleanEmail || cleanPassword.length < 8) {
+      return res.status(400).json({ error: 'Nombre y correo son obligatorios; la contraseña debe tener al menos 8 caracteres.' });
+    }
+    if (await db.get('SELECT id FROM users WHERE lower(email)=?', cleanEmail)) {
+      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
+    }
+    const user = {
+      id: `u_${randomUUID()}`, name: cleanName, email: cleanEmail,
+      role: 'especialista' as const, title: String(title || 'Especialista'),
+      department: String(department || ''), created_at: now(),
+    };
+    await db.run(
+      'INSERT INTO users (id,name,email,password,role,title,department,created_at) VALUES (?,?,?,?,?,?,?,?)',
+      user.id, user.name, user.email, bcrypt.hashSync(cleanPassword, 12),
+      user.role, user.title, user.department, user.created_at,
+    );
+    const payload: AuthPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
+    return res.status(201).json({ token: jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL }), user: publicUser(user) });
+  });
+
+  app.use('/api', authenticate);
+
+  app.get('/api/bootstrap', async (req: AuthRequest, res) => res.json(await getBootstrap(req)));
+
+  app.get('/api/plan/mine', allowRoles('especialista'), async (req: AuthRequest, res) => {
+    const month = String(req.query.month || '');
+    if (!month) return res.status(400).json({ error: 'Debe indicar el mes.' });
+    const user = req.auth!;
+    const draft = await db.get<any>(
+      'SELECT * FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=0 ORDER BY updated_at DESC LIMIT 1',
+      user.name, month,
+    );
+    if (draft) return res.json({ ...(await mapPlan(draft)).plan, isDraft: true });
+    const sent = await db.get<any>(
+      'SELECT * FROM plans WHERE specialist_name=? AND month=? AND is_sent_to_boss=1 ORDER BY version DESC LIMIT 1',
+      user.name, month,
+    );
+    if (sent) return res.json((await mapPlan(sent)).plan);
+    return res.status(404).json({ error: 'No existe un plan guardado para ese mes.' });
+  });
+
+  app.get('/api/plans/submitted', allowRoles('jefe'), async (_req, res) => {
+    const rows = await db.all<any[]>(`SELECT * FROM plans WHERE is_sent_to_boss=1 ORDER BY sent_at DESC,version DESC`);
+    return res.json(await Promise.all(rows.map(mapPlan)));
+  });
+
+  app.get('/api/plans/:id', async (req: AuthRequest, res) => {
+    const row = await db.get<any>('SELECT * FROM plans WHERE id=?', req.params.id);
+    if (!row || (req.auth!.role === 'jefe' && Number(row.is_sent_to_boss) !== 1) ||
+        (req.auth!.role === 'especialista' && row.specialist_name !== req.auth!.name)) {
+      return res.status(404).json({ error: 'Plan no encontrado.' });
+    }
+    return res.json(await mapPlan(row));
+  });
+
+  app.post('/api/plan/draft', allowRoles('especialista'), saveDraft);
+  app.post('/api/plan/send', allowRoles('especialista'), submitPlan);
+
+  app.post('/api/plan/review', allowRoles('jefe'), async (req: AuthRequest, res) => {
+    const { planId, fileName, status, commentText } = req.body || {};
+    const row = planId
+      ? await db.get<any>('SELECT * FROM plans WHERE id=? AND is_sent_to_boss=1', planId)
+      : await db.get<any>('SELECT * FROM plans WHERE is_sent_to_boss=1 AND specialist_name=? AND month=? ORDER BY version DESC LIMIT 1',
+          String(fileName || '').split('_')[0], String(req.body?.month || ''));
+    if (!row) return res.status(404).json({ error: 'Solo se pueden revisar planes enviados.' });
+    const allowed = ['Aprobado', 'Con Observaciones', 'Rechazado'];
+    if (!allowed.includes(status)) return res.status(400).json({ error: 'Estado de revisión inválido.' });
+    const timestamp = now();
+    await db.run('UPDATE plans SET status=?,updated_at=? WHERE id=? AND is_sent_to_boss=1', status, timestamp, row.id);
+    if (String(commentText || '').trim()) {
+      await db.run(
+        'INSERT INTO plan_reviews (id,plan_id,author,date,comment,status_change) VALUES (?,?,?,?,?,?)',
+        `rev_${randomUUID()}`, row.id, req.auth!.name, timestamp, String(commentText).trim(), status,
+      );
+    }
+    await db.run(
+      'INSERT INTO notifications (id,title,message,date,is_read,type,target_role,target_user) VALUES (?,?,?,?,0,\'plan_reviewed\',\'especialista\',?)',
+      `notif_${randomUUID()}`, `Plan ${row.month}: ${status}`,
+      `${req.auth!.name} ha evaluado su plan como "${status}".`, timestamp, row.specialist_name,
+    );
+    return res.json({ ok: true });
+  });
+
+  app.put('/api/projects', allowRoles('jefe'), async (req, res) => {
+    const projects = Array.isArray(req.body) ? req.body : [];
+    await db.run('BEGIN IMMEDIATE');
+    try {
+      await db.run('DELETE FROM projects');
+      for (const p of projects) await db.run('INSERT INTO projects(id,name) VALUES(?,?)', String(p.id), String(p.name));
+      await db.run('COMMIT');
+      return res.json({ ok: true });
+    } catch (error) { await db.run('ROLLBACK'); throw error; }
+  });
+
+  app.get('/api/db/stats', allowRoles('jefe'), async (_req, res) => {
+    const totalPlans = await db.get<any>('SELECT COUNT(*) AS count FROM plans');
+    const sentPlans = await db.get<any>('SELECT COUNT(*) AS count FROM plans WHERE is_sent_to_boss=1');
+    const totalTasks = await db.get<any>('SELECT COUNT(*) AS count FROM tasks');
+    const totalUsers = await db.get<any>('SELECT COUNT(*) AS count FROM users');
+    return res.json({
+      dbPath: DB_PATH, totalPlans: totalPlans.count, sentPlans: sentPlans.count,
+      totalTasks: totalTasks.count, totalUsers: totalUsers.count,
+      dbSizeBytes: fs.existsSync(DB_PATH) ? fs.statSync(DB_PATH).size : 0,
+    });
+  });
+
+  app.get('/api/db/download', allowRoles('jefe'), async (_req, res) => res.download(DB_PATH, 'plantrabajo.db'));
+
+  if (process.env.NODE_ENV !== 'production') {
+    const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
+    app.use(vite.middlewares);
+  } else {
+    const dist = path.resolve(process.cwd(), 'dist');
+    app.use(express.static(dist));
+    app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+  }
+
+  app.use((error: any, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[API]', error);
+    if (!res.headersSent) res.status(500).json({ error: 'Error interno del servidor.' });
+  });
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`PlanTrabajo API: http://localhost:${PORT}`);
+    console.log(`SQLite (sqlite3): ${DB_PATH}`);
+    if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
+      console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
+    }
+  });
+}
+
+startServer().catch((error) => {
+  console.error('No se pudo iniciar PlanTrabajo:', error);
+  process.exit(1);
+});
