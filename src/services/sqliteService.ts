@@ -52,6 +52,8 @@ class SQLiteService {
   private initPromise: Promise<void> | null = null;
   private listeners: Set<() => void> = new Set();
   private serverAvailable = false;
+  private syncInProgress = false;
+  private pendingWrites = 0;
 
   constructor() {
     try {
@@ -92,12 +94,16 @@ class SQLiteService {
   }
 
   async syncFromServer(): Promise<void> {
+    if (this.syncInProgress || this.pendingWrites > 0) return;
+    this.syncInProgress = true;
     try {
       const res = await apiFetch('/api/bootstrap');
-      if (!res.ok) return;
+      if (!res.ok) {
+        if (res.status === 401 || res.status === 403) this.serverAvailable = false;
+        return;
+      }
       const data = (await res.json()) as BootstrapPayload;
-      this.serverAvailable = true;
-      this.cache = {
+      const nextCache: BootstrapPayload = {
         dbPath: data.dbPath || 'data/plantrabajo.db',
         users: data.users || [],
         projects: data.projects?.length ? data.projects : DEFAULT_PROJECTS,
@@ -109,8 +115,12 @@ class SQLiteService {
         notifications: data.notifications || [],
         bossPassword: data.bossPassword || 'jefe',
       };
+      this.serverAvailable = true;
 
-      // Keep AuthService and AccessSecurity localStorage synced with SQLite users/password
+      // Avoid unnecessary React updates when the server data has not changed.
+      const changed = JSON.stringify(this.cache) !== JSON.stringify(nextCache);
+      this.cache = nextCache;
+
       if (data.users?.length) {
         localStorage.setItem('plantrabajo_users', JSON.stringify(data.users));
       }
@@ -118,13 +128,16 @@ class SQLiteService {
         localStorage.setItem('plantrabajo_boss_password', data.bossPassword);
       }
 
-      this.emit();
+      if (changed) this.emit();
     } catch {
       this.serverAvailable = false;
+    } finally {
+      this.syncInProgress = false;
     }
   }
 
   private async postJson(url: string, body?: unknown, method: string = 'POST'): Promise<void> {
+    this.pendingWrites++;
     try {
       const response = await apiFetch(url, {
         method,
@@ -137,6 +150,8 @@ class SQLiteService {
       }
     } catch {
       // offline fallback relies on localStorage cache
+    } finally {
+      this.pendingWrites = Math.max(0, this.pendingWrites - 1);
     }
   }
 
