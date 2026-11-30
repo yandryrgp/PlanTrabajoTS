@@ -50,7 +50,7 @@ export const AuthService = {
       });
       const data = await response.json();
       if (!response.ok) return { error: data.error || 'No fue posible iniciar sesión.' };
-      const user: UserAccount = { ...data.user, password: '' };
+      const user: UserAccount = { ...data.user, mustChangePassword: Boolean(data.mustChangePassword ?? data.user.mustChangePassword), password: '' };
       saveAuthToken(data.token);
       localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
       return { user };
@@ -63,23 +63,34 @@ export const AuthService = {
     name: string; email: string; password: string; role: UserRole;
     title?: string; department?: string;
   }): Promise<{ user?: UserAccount; error?: string }> {
-    if (data.role !== 'especialista') {
-      return { error: 'Las cuentas de Jefatura deben ser creadas por un administrador del sistema.' };
-    }
     try {
       const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
           name: data.name, email: data.email, password: data.password,
-          title: data.title, department: data.department,
+          title: data.title, department: data.department, role: data.role,
         }),
       });
       const result = await response.json();
       if (!response.ok) return { error: result.error || 'No fue posible crear la cuenta.' };
-      const user: UserAccount = { ...result.user, password: '' };
+      const user: UserAccount = { ...result.user, mustChangePassword: Boolean(result.mustChangePassword ?? result.user.mustChangePassword), password: '' };
       saveAuthToken(result.token);
       localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
       return { user };
+    } catch {
+      return { error: 'No se pudo conectar con el servidor.' };
+    }
+  },
+
+  async changePassword(password: string): Promise<{ error?: string }> {
+    try {
+      const response = await apiFetch('/api/auth/change-password', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      const result = await response.json();
+      if (!response.ok) return { error: result.error || 'No se pudo cambiar la contraseña.' };
+      return {};
     } catch {
       return { error: 'No se pudo conectar con el servidor.' };
     }
