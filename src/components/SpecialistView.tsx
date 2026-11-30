@@ -539,26 +539,16 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-                  <User className="w-3.5 h-3.5 text-indigo-500" /> Especialista Responsable
-                </label>
-                {currentUser && plan.especialista !== currentUser.name && (
-                  <button
-                    type="button"
-                    onClick={() => handleHeaderChange('especialista', currentUser.name)}
-                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold"
-                  >
-                    Usar mi nombre ({currentUser.name})
-                  </button>
-                )}
-              </div>
+              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
+                <User className="w-3.5 h-3.5 text-indigo-500" /> Especialista Responsable
+              </label>
               <input
                 type="text"
-                value={plan.especialista}
-                onChange={(e) => handleHeaderChange('especialista', e.target.value)}
-                className="w-full px-3 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 text-slate-900 dark:text-white"
-                placeholder="Nombre del especialista"
+                value={currentUser?.name || plan.especialista}
+                readOnly
+                aria-readonly="true"
+                className="w-full px-3 py-2 text-sm font-semibold bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-500 dark:text-slate-400 cursor-not-allowed"
+                title="El responsable corresponde a la cuenta autenticada y no se puede modificar."
               />
             </div>
 
