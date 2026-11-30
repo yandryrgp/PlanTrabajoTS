@@ -14,5 +14,12 @@ export async function apiFetch(input: RequestInfo | URL, init: RequestInit = {})
   const token = getAuthToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
-  return fetch(input, { ...init, headers });
+
+  // API responses (especially /api/bootstrap) must always come from the server,
+  // never from the browser HTTP cache or a stale installed-PWA session.
+  return fetch(input, {
+    ...init,
+    cache: 'no-store',
+    headers,
+  });
 }
