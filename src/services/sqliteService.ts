@@ -239,11 +239,8 @@ class SQLiteService {
     return this.getDefaultPlan(specialistName, month);
   }
 
-<<<<<<< HEAD
-    async saveDraftPlan(plan: PlanTrabajo): Promise<void> {
-=======
   async saveDraftPlan(plan: PlanTrabajo): Promise<void> {
->>>>>>> 9d9fa7f1aba804fece324813ca9a9c1005e957d9
+
     const now = new Date().toISOString();
     const updatedPlan = { ...plan, updatedAt: now };
 
