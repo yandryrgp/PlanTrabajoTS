@@ -302,8 +302,8 @@ export default function App() {
 
     try {
       if ('serviceWorker' in navigator && 'PushManager' in window) {
-        const registration = await navigator.serviceWorker.ready;
-        const subscription = await registration.pushManager.getSubscription();
+        const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+        const subscription = registration ? await registration.pushManager.getSubscription() : null;
         if (subscription) {
           await apiFetch('/api/push/subscribe', {
             method: 'DELETE',

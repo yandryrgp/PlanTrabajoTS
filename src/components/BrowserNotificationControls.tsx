@@ -1,11 +1,21 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BellRing, Download, Volume2, VolumeX, Smartphone } from 'lucide-react';
+import { BellRing, Download, Volume2, VolumeX, Smartphone, ShieldCheck, Lock } from 'lucide-react';
 import { AppNotification, UserAccount } from '../types';
 import { apiFetch } from '../services/apiClient';
 
 interface Props {
   notifications: AppNotification[];
   currentUser: UserAccount;
+}
+
+interface PushConfig {
+  enabled: boolean;
+  publicKey: string | null;
+  httpsActive?: boolean;
+  primaryIsHttps?: boolean;
+  httpsPort?: number | null;
+  caAvailable?: boolean;
+  lanHosts?: string[];
 }
 
 const SOUND_KEY = 'plantrabajo_notification_sound';
@@ -27,7 +37,11 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
   );
   const seenIds = useRef<Set<string> | null>(null);
   const audioContext = useRef<AudioContext | null>(null);
-  const [pushStatus, setPushStatus] = useState('Push sin configurar');
+  const [pushStatus, setPushStatus] = useState('Comprobando Push...');
+  const [pushConfig, setPushConfig] = useState<PushConfig | null>(null);
+  const [certHintNeeded, setCertHintNeeded] = useState(false);
+
+  const isSecure = typeof window !== 'undefined' && window.isSecureContext;
 
   useEffect(() => {
     const onInstall = (event: Event) => {
@@ -56,7 +70,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
     if (!fresh.length) return;
 
     for (const item of fresh) {
-      if (permission === 'granted' && pushStatus !== 'Dispositivo registrado para Push' && 'serviceWorker' in navigator) {
+      if (isSecure && permission === 'granted' && pushStatus !== 'Dispositivo registrado para Push' && 'serviceWorker' in navigator) {
         const notificationOptions: NotificationOptions & { renotify?: boolean; timestamp?: number } = {
           body: item.message,
           icon: '/pwa-icon.svg',
@@ -68,27 +82,57 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
           requireInteraction: false,
           data: { url: '/' },
         };
-        void navigator.serviceWorker.ready.then(registration =>
-          registration.showNotification(item.title, notificationOptions)
-        ).catch(() => undefined);
+        void navigator.serviceWorker.getRegistration('/sw.js').then(registration => {
+          if (registration) {
+            return registration.showNotification(item.title, notificationOptions);
+          }
+          return undefined;
+        }).catch(() => undefined);
       }
       if (soundEnabled) playAlert();
     }
-  }, [notifications, permission, soundEnabled, pushStatus]);
+  }, [notifications, permission, soundEnabled, pushStatus, isSecure]);
 
+  const urlBase64ToUint8Array = (value: string) => {
+    const padding = '='.repeat((4 - value.length % 4) % 4);
+    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const raw = window.atob(base64);
+    return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
+  };
 
-  const registerPushSubscription = async () => {
+  const ensureServiceWorkerRegistration = async () => {
+    if (!('serviceWorker' in navigator)) {
+      throw new Error('Service Worker no compatible en este navegador.');
+    }
+    const existing = await navigator.serviceWorker.getRegistration('/sw.js');
+    if (existing) return existing;
+    return navigator.serviceWorker.register('/sw.js');
+  };
+
+  const registerPushSubscription = async (existingConfig?: PushConfig) => {
+    if (!window.isSecureContext) {
+      setPushStatus('Requiere HTTPS para Push');
+      return;
+    }
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
       setPushStatus('Push no compatible con este navegador');
       return;
     }
-    const configResponse = await apiFetch('/api/push/config');
-    const config = await configResponse.json();
+    const config = existingConfig || await (await apiFetch('/api/push/config')).json();
+    setPushConfig(config);
     if (!config.enabled || !config.publicKey) {
       setPushStatus('Faltan claves VAPID en el servidor');
       return;
     }
-    const registration = await navigator.serviceWorker.ready;
+    let registration: ServiceWorkerRegistration;
+    try {
+      registration = await ensureServiceWorkerRegistration();
+    } catch {
+      setCertHintNeeded(true);
+      setPushStatus('Instala el certificado CA para confiar en HTTPS');
+      return;
+    }
+
     let subscription = await registration.pushManager.getSubscription();
     if (!subscription) {
       subscription = await registration.pushManager.subscribe({
@@ -105,22 +149,41 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
       const detail = await response.json().catch(() => ({}));
       throw new Error(detail.error || 'No se pudo registrar el dispositivo.');
     }
+    setCertHintNeeded(false);
     setPushStatus('Dispositivo registrado para Push');
   };
 
-  const urlBase64ToUint8Array = (value: string) => {
-    const padding = '='.repeat((4 - value.length % 4) % 4);
-    const base64 = (value + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const raw = window.atob(base64);
-    return Uint8Array.from([...raw].map(char => char.charCodeAt(0)));
-  };
-
   useEffect(() => {
-    if (permission !== 'granted') return;
+    let active = true;
     void apiFetch('/api/push/config')
       .then(response => response.json())
-      .then(config => config.enabled ? registerPushSubscription() : setPushStatus('Faltan claves VAPID en el servidor'))
-      .catch(() => setPushStatus('No se pudo comprobar Push'));
+      .then(async (config: PushConfig) => {
+        if (!active) return;
+        setPushConfig(config);
+        if (!window.isSecureContext) {
+          setPushStatus('Requiere HTTPS para Push');
+          return;
+        }
+        if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+          setPushStatus('Push no compatible con este navegador');
+          return;
+        }
+        if (!config.enabled) {
+          setPushStatus('Faltan claves VAPID en el servidor');
+          return;
+        }
+        if (permission === 'granted') {
+          await registerPushSubscription(config);
+        } else if (permission === 'denied') {
+          setPushStatus('Permiso de notificaciones bloqueado');
+        } else {
+          setPushStatus('Listo para activar avisos Push');
+        }
+      })
+      .catch(() => {
+        if (active) setPushStatus('No se pudo comprobar Push');
+      });
+    return () => { active = false; };
   }, [currentUser.id]);
 
   // Three-note notification chime with a soft harmonic layer.
@@ -164,20 +227,56 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
   };
 
   const enableNotifications = async () => {
+    if (!window.isSecureContext) {
+      setPushStatus('Requiere HTTPS para Push');
+      return;
+    }
     if (!('Notification' in window)) return;
     const result = await Notification.requestPermission();
     setPermission(result);
     if (result === 'granted') {
       try {
-        await registerPushSubscription();
-        const registration = await navigator.serviceWorker.ready;
-        await registration.showNotification('PlanTrabajo activado', {
-          body: 'Recibirás avisos cuando lleguen nuevas notificaciones.',
-          icon: '/pwa-icon.svg',
-        });
-      } catch (error) { setPushStatus(error instanceof Error ? error.message : 'Error al registrar Push'); }
+        await registerPushSubscription(pushConfig || undefined);
+        const registration = await navigator.serviceWorker.getRegistration('/sw.js');
+        if (registration) {
+          await registration.showNotification('PlanTrabajo activado', {
+            body: 'Recibirás avisos cuando lleguen nuevas notificaciones.',
+            icon: '/pwa-icon.svg',
+          });
+        }
+      } catch (error) {
+        const msg = error instanceof Error ? error.message : 'Error al registrar Push';
+        if (/ssl|cert|security|service worker/i.test(msg)) setCertHintNeeded(true);
+        setPushStatus(msg);
+      }
+    } else if (result === 'denied') {
+      setPushStatus('Permiso de notificaciones bloqueado');
     }
     if (soundEnabled) playAlert();
+  };
+
+  const openHttpsVersion = () => {
+    if (!pushConfig?.httpsPort) return;
+    const port = Number(pushConfig.httpsPort);
+    if (!Number.isFinite(port) || port <= 0) return;
+    const targetUrl = `https://${window.location.hostname}:${port}${window.location.pathname}${window.location.search}`;
+    window.location.assign(targetUrl);
+  };
+
+  const downloadCaCertificate = async () => {
+    try {
+      const response = await apiFetch('/api/tls/ca-cert');
+      if (!response.ok) return;
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = 'plantrabajo-ca.crt';
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch { /* ignore download errors */ }
   };
 
   const toggleSound = () => {
@@ -196,6 +295,9 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
     setInstallAvailable(false);
   };
 
+  const showHttpsSwitch = !isSecure && Boolean(pushConfig?.httpsActive && pushConfig?.httpsPort);
+  const showCaDownload = Boolean(pushConfig?.caAvailable && (!isSecure || certHintNeeded));
+
   return (
     <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/75 dark:bg-[#0D131F]/90">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
@@ -208,9 +310,29 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
           </span>
         </span>
 
+        {showHttpsSwitch && (
+          <button
+            onClick={openHttpsVersion}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+            title={`Cambiar a https://${window.location.hostname}:${pushConfig?.httpsPort} para habilitar Push`}
+          >
+            <Lock className="w-3.5 h-3.5" /> Abrir por HTTPS (:{pushConfig?.httpsPort})
+          </button>
+        )}
+
+        {showCaDownload && (
+          <button
+            onClick={downloadCaCertificate}
+            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors whitespace-nowrap cursor-pointer"
+            title="Descargar certificado raíz local para instalarlo como entidad de confianza en Windows o Android"
+          >
+            <ShieldCheck className="w-3.5 h-3.5" /> Certificado CA
+          </button>
+        )}
+
         <button
           onClick={enableNotifications}
-          disabled={permission === 'granted'}
+          disabled={!isSecure || permission === 'granted'}
           className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium bg-blue-600 hover:bg-blue-700 text-white disabled:bg-slate-200 disabled:text-slate-600 dark:disabled:bg-slate-800 dark:disabled:text-slate-400 transition-colors whitespace-nowrap cursor-pointer disabled:cursor-default"
         >
           <BellRing className="w-3.5 h-3.5" />

@@ -10,8 +10,9 @@ import jwt from 'jsonwebtoken';
 import sqlite3 from 'sqlite3';
 import { open, type Database } from 'sqlite';
 import { createServer as createViteServer } from 'vite';
-import { createServer as createHttpsServer } from 'node:https';
+import { createServer as createHttpsServer, type Server as HttpsServer } from 'node:https';
 import webpush from 'web-push';
+import { resolveTlsAssets, generateOrUpdateLocalCerts, getLocalCaCertPath, type TlsAssets } from './tls.ts';
 
 const PORT = Number(
   process.env.PLANTRABAJO_PORT ||
@@ -24,18 +25,43 @@ const DATA_DIR = path.resolve(process.env.PLANTRABAJO_DATA_DIR || path.join(APP_
 const DB_PATH = path.join(DATA_DIR, 'plantrabajo.db');
 const JWT_SECRET = process.env.JWT_SECRET || 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT';
 const TOKEN_TTL = '12h';
-const VAPID_PUBLIC_KEY = (process.env.VAPID_PUBLIC_KEY || '').trim();
-const VAPID_PRIVATE_KEY = (process.env.VAPID_PRIVATE_KEY || '').trim();
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@plantrabajo.local';
-let PUSH_ENABLED = Boolean(
-  VAPID_PUBLIC_KEY &&
-  VAPID_PRIVATE_KEY &&
-  !VAPID_PUBLIC_KEY.startsWith('REPLACE_') &&
-  !VAPID_PRIVATE_KEY.startsWith('REPLACE_')
-);
-if (PUSH_ENABLED) {
+let activeVapidPublicKey = (process.env.VAPID_PUBLIC_KEY || '').trim();
+let activeVapidPrivateKey = (process.env.VAPID_PRIVATE_KEY || '').trim();
+let PUSH_ENABLED = false;
+
+let activeTlsAssets: TlsAssets | null = null;
+let activeHttpsServer: HttpsServer | null = null;
+let activeHttpsPort: number | null = null;
+let primaryIsHttps = false;
+
+function hasValidVapidPair(pub: string, priv: string): boolean {
+  return Boolean(
+    pub &&
+    priv &&
+    !pub.startsWith('REPLACE_') &&
+    !priv.startsWith('REPLACE_')
+  );
+}
+
+async function ensureVapidConfig() {
+  if (!hasValidVapidPair(activeVapidPublicKey, activeVapidPrivateKey)) {
+    const storedPub = await db.get<{ value: string }>("SELECT value FROM app_settings WHERE key='vapid_public_key'");
+    const storedPriv = await db.get<{ value: string }>("SELECT value FROM app_settings WHERE key='vapid_private_key'");
+    if (storedPub?.value && storedPriv?.value && hasValidVapidPair(storedPub.value, storedPriv.value)) {
+      activeVapidPublicKey = storedPub.value;
+      activeVapidPrivateKey = storedPriv.value;
+    } else {
+      const generated = webpush.generateVAPIDKeys();
+      activeVapidPublicKey = generated.publicKey;
+      activeVapidPrivateKey = generated.privateKey;
+      await db.run("INSERT OR REPLACE INTO app_settings(key,value) VALUES('vapid_public_key',?)", activeVapidPublicKey);
+      await db.run("INSERT OR REPLACE INTO app_settings(key,value) VALUES('vapid_private_key',?)", activeVapidPrivateKey);
+    }
+  }
   try {
-    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+    webpush.setVapidDetails(VAPID_SUBJECT, activeVapidPublicKey, activeVapidPrivateKey);
+    PUSH_ENABLED = true;
   } catch (err) {
     console.warn('[Push] Claves VAPID inválidas; Web Push deshabilitado:', err instanceof Error ? err.message : err);
     PUSH_ENABLED = false;
@@ -158,6 +184,10 @@ async function initializeDatabase() {
       date TEXT NOT NULL, is_read INTEGER DEFAULT 0, type TEXT NOT NULL,
       target_role TEXT NOT NULL, target_user TEXT
     );
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY,
+      value TEXT NOT NULL
+    );
   `);
 
   const userColumns = await db.all<any>('PRAGMA table_info(users)');
@@ -227,6 +257,8 @@ async function initializeDatabase() {
       await db.run('INSERT INTO template_tasks (id,proyecto,tarea,dia,dependencia) VALUES (?,?,?,?,?)', ...row);
     }
   }
+
+  await ensureVapidConfig();
 }
 
 async function authenticate(req: AuthRequest, res: Response, next: NextFunction): Promise<void> {
@@ -632,7 +664,53 @@ async function startServer() {
   });
 
   app.get('/api/push/config', (_req, res) => {
-    return res.json({ enabled: PUSH_ENABLED, publicKey: PUSH_ENABLED ? VAPID_PUBLIC_KEY : null });
+    const caCertPath = getLocalCaCertPath(DATA_DIR);
+    return res.json({
+      enabled: PUSH_ENABLED,
+      publicKey: PUSH_ENABLED ? activeVapidPublicKey : null,
+      httpsActive: Boolean(activeHttpsServer && activeHttpsPort),
+      primaryIsHttps,
+      httpsPort: activeHttpsPort,
+      caAvailable: Boolean(caCertPath),
+      lanHosts: activeTlsAssets?.lanHosts || [],
+    });
+  });
+
+  app.get('/api/tls/ca-cert', (_req, res) => {
+    const caCertPath = getLocalCaCertPath(DATA_DIR);
+    if (!caCertPath) {
+      return res.status(404).json({ error: 'No hay un certificado CA local generado.' });
+    }
+    res.setHeader('Content-Type', 'application/x-x509-ca-cert');
+    return res.download(caCertPath, 'plantrabajo-ca.crt');
+  });
+
+  app.post('/api/tls/regenerate', allowRoles('jefe'), (req, res) => {
+    const extraHostsRaw = Array.isArray(req.body?.hosts) ? req.body.hosts : [];
+    const extraHosts = extraHostsRaw.map((h: unknown) => String(h || '').trim()).filter(Boolean);
+    try {
+      const updated = generateOrUpdateLocalCerts(DATA_DIR, extraHosts);
+      if (!updated) {
+        return res.status(503).json({ error: 'OpenSSL no está disponible para generar certificados locales.' });
+      }
+      activeTlsAssets = updated;
+      if (activeHttpsServer) {
+        activeHttpsServer.setSecureContext({
+          cert: fs.readFileSync(updated.certPath),
+          key: fs.readFileSync(updated.keyPath),
+        });
+      }
+      return res.json({
+        ok: true,
+        lanHosts: updated.lanHosts,
+        httpsPort: activeHttpsPort,
+        caAvailable: Boolean(updated.caCertPath),
+      });
+    } catch (err) {
+      return res.status(500).json({
+        error: err instanceof Error ? err.message : 'No se pudieron regenerar los certificados HTTPS.',
+      });
+    }
   });
 
   app.post('/api/push/subscribe', async (req: AuthRequest, res) => {
@@ -907,32 +985,64 @@ async function startServer() {
     if (!res.headersSent) res.status(500).json({ error: 'Error interno del servidor.' });
   });
 
-  const certPath = process.env.TLS_CERT_FILE;
-  const keyPath = process.env.TLS_KEY_FILE;
-  const hasCertFiles = Boolean(
-    certPath &&
-    keyPath &&
-    fs.existsSync(path.resolve(certPath)) &&
-    fs.existsSync(path.resolve(keyPath))
-  );
-  if ((certPath || keyPath) && !hasCertFiles) {
-    console.warn('[TLS] Certificados TLS no encontrados; iniciando servidor HTTP estándar.');
+  try {
+    activeTlsAssets = resolveTlsAssets({ appRoot: APP_ROOT, dataDir: DATA_DIR });
+  } catch (err) {
+    console.warn('[TLS] No se pudieron preparar los certificados HTTPS locales:', err instanceof Error ? err.message : err);
+    activeTlsAssets = null;
   }
-  const onListening = () => {
-    const protocol = hasCertFiles ? 'https' : 'http';
+
+  const isProxyContainer = Boolean(process.env.NGINX_PORT || process.env.CONTROL_PLANE_PORT);
+  const requestedHttpsPort =
+    process.env.HTTPS_PORT === '0' ? null : Number(process.env.HTTPS_PORT || 3443);
+
+  const shouldUseHttpsOnPrimary = Boolean(
+    !isProxyContainer &&
+    activeTlsAssets &&
+    (activeTlsAssets.source === 'env' ||
+      activeTlsAssets.source === 'project-certs' ||
+      process.env.PLANTRABAJO_HTTPS === 'true')
+  );
+
+  const onPrimaryListening = () => {
+    const protocol = primaryIsHttps ? 'https' : 'http';
     console.log(`PlanTrabajo API: ${protocol}://localhost:${PORT}`);
     console.log(`SQLite (sqlite3): ${DB_PATH}`);
-    // if (JWT_SECRET === 'CHANGE_THIS_SECRET_BEFORE_DEPLOYMENT') {
-    //   console.warn('ADVERTENCIA: configure JWT_SECRET en .env antes de usar en una red compartida.');
-    // }
   };
-  if (hasCertFiles && certPath && keyPath) {
-    const cert = fs.readFileSync(path.resolve(certPath));
-    const key = fs.readFileSync(path.resolve(keyPath));
-    createHttpsServer({ cert, key }, app).listen(PORT, '0.0.0.0', onListening);
+
+  if (shouldUseHttpsOnPrimary && activeTlsAssets) {
+    const cert = fs.readFileSync(activeTlsAssets.certPath);
+    const key = fs.readFileSync(activeTlsAssets.keyPath);
+    const httpsServer = createHttpsServer({ cert, key }, app);
+    activeHttpsServer = httpsServer;
+    activeHttpsPort = PORT;
+    primaryIsHttps = true;
+    httpsServer.listen(PORT, '0.0.0.0', onPrimaryListening);
   } else {
-    app.listen(PORT, '0.0.0.0', onListening);
-    if (PUSH_ENABLED) console.warn('[Push] Push API requiere HTTPS en los dispositivos cliente (localhost es excepción).');
+    primaryIsHttps = false;
+    app.listen(PORT, '0.0.0.0', onPrimaryListening);
+
+    if (activeTlsAssets && requestedHttpsPort && Number.isFinite(requestedHttpsPort) && requestedHttpsPort !== PORT) {
+      try {
+        const cert = fs.readFileSync(activeTlsAssets.certPath);
+        const key = fs.readFileSync(activeTlsAssets.keyPath);
+        const httpsServer = createHttpsServer({ cert, key }, app);
+        httpsServer.on('error', (err) => {
+          console.warn(`[TLS] No se pudo iniciar el listener HTTPS en el puerto ${requestedHttpsPort}:`, err.message);
+          if (activeHttpsServer === httpsServer) {
+            activeHttpsServer = null;
+            activeHttpsPort = null;
+          }
+        });
+        httpsServer.listen(requestedHttpsPort, '0.0.0.0', () => {
+          activeHttpsServer = httpsServer;
+          activeHttpsPort = requestedHttpsPort;
+          console.log(`PlanTrabajo HTTPS (LAN/Push): https://localhost:${requestedHttpsPort}`);
+        });
+      } catch (err) {
+        console.warn('[TLS] Error al iniciar HTTPS secundario:', err instanceof Error ? err.message : err);
+      }
+    }
   }
 }
 
