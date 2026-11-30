@@ -56,7 +56,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
     if (!fresh.length) return;
 
     for (const item of fresh) {
-      if (permission === 'granted' && 'serviceWorker' in navigator) {
+      if (permission === 'granted' && pushStatus !== 'Dispositivo registrado para Push' && 'serviceWorker' in navigator) {
         void navigator.serviceWorker.ready.then(registration =>
           registration.showNotification(item.title, {
             body: item.message,
@@ -73,7 +73,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({ notifications, cu
       }
       if (soundEnabled) playAlert();
     }
-  }, [notifications, permission, soundEnabled]);
+  }, [notifications, permission, soundEnabled, pushStatus]);
 
 
   const registerPushSubscription = async () => {
