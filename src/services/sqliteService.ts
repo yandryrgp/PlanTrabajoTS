@@ -52,7 +52,6 @@ class SQLiteService {
   private initPromise: Promise<void> | null = null;
   private listeners: Set<() => void> = new Set();
   private serverAvailable = false;
-  private syncInProgress = false;
   private syncPromise: Promise<void> | null = null;
   private pendingWrites = 0;
   private cacheMutationVersion = 0;
@@ -107,12 +106,10 @@ class SQLiteService {
     if (this.syncPromise || this.pendingWrites > 0) return;
     const request = this.fetchServerSnapshot();
     this.syncPromise = request;
-    this.syncInProgress = true;
     try {
       await request;
     } finally {
       if (this.syncPromise === request) this.syncPromise = null;
-      this.syncInProgress = false;
     }
   }
 
