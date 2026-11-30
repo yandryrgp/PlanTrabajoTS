@@ -12,6 +12,7 @@ interface AuthModalProps {
   onSuccess: (user: UserAccount) => void;
   initialRole?: UserRole;
   isMandatory?: boolean;
+  initialTab?: 'login' | 'register';
 }
 
 export const AuthModal: React.FC<AuthModalProps> = ({
@@ -19,9 +20,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
   initialRole = 'especialista',
-  isMandatory = false
+  isMandatory = false,
+  initialTab = 'login'
 }) => {
-  const [tab, setTab] = useState<'login' | 'register'>('login');
+  const [tab, setTab] = useState<'login' | 'register'>(initialTab);
   const [role, setRole] = useState<UserRole>(initialRole);
 
   // Login form state
@@ -90,7 +92,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="px-6 py-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white relative">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-300 shadow-md">
-              <Briefcase className="w-6 h-6" />
+              <img src="/plantrabajo-logo.svg" alt="PlanTrabajo" className="w-36 h-auto object-contain" />
             </div>
             <div>
               <div className="flex items-center gap-2">
