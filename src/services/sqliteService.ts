@@ -110,7 +110,7 @@ class SQLiteService {
       const data = (await res.json()) as BootstrapPayload;
       // A bootstrap request may have started before a local write. Never let
       // that older response replace newer in-memory edits or pending writes.
-      if (this.pendingWrites > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
+      if (this.pendingWrites > 0 || this.writeErrors.size > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
 
       const nextCache: BootstrapPayload = {
         dbPath: data.dbPath || 'data/plantrabajo.db',
