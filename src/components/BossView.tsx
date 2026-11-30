@@ -7,6 +7,7 @@ import {
 } from 'lucide-react';
 import { SentPlan, PlanTrabajo, PlanStatus, BossDirective, AssignedTask, InternalTaskTemplateItem, ProjectCatalogItem, UserAccount } from '../types';
 import { SharedStorage } from '../services/sharedStorage';
+import { sqliteService } from '../services/sqliteService';
 import { parseDuration, formatDurationTotal } from '../utils/durationParser';
 import { exportPlanToPdf } from '../utils/pdfExporter';
 import { BossDashboardView } from './BossDashboardView';
@@ -67,11 +68,13 @@ export const BossView: React.FC<BossViewProps> = ({
 
   useEffect(() => {
     loadAllData();
-    // 30-second poll
-    const interval = setInterval(() => {
+    // Re-render the Jefe dashboard as soon as background polling updates SQLite cache.
+    return sqliteService.subscribe(() => {
       setSentPlans(SharedStorage.getSentPlans());
-    }, 30000);
-    return () => clearInterval(interval);
+      setDirectives(SharedStorage.getDirectives());
+      setAssignedTasks(SharedStorage.getAssignedTasks());
+      setTemplateTasks(SharedStorage.getInternalTaskTemplate());
+    });
   }, []);
 
   // Group plans by Specialist and Month
