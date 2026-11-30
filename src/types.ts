@@ -103,4 +103,5 @@ export interface UserAccount {
   title?: string;
   department?: string;
   createdAt: string;
+  mustChangePassword?: boolean;
 }
