@@ -84,7 +84,7 @@ async function withTransaction<T>(operation: () => Promise<T>): Promise<T> {
 const now = () => new Date().toISOString();
 const slug = (value: string) => value.replace(/[^a-zA-Z0-9-_]/g, '_');
 const publicUser = (u: any) => ({
-  id: u.id, name: u.name, email: u.email, role: u.role,
+  id: u.id, name: u.name, username: u.username || u.email, email: u.email, role: u.role,
   title: u.title || undefined, department: u.department || undefined,
   createdAt: u.created_at, mustChangePassword: Number(u.must_change_password) === 1,
 });
@@ -95,7 +95,7 @@ async function initializeDatabase() {
   await db.exec('PRAGMA foreign_keys = ON; PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;');
   await db.exec(`
     CREATE TABLE IF NOT EXISTS users (
-      id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL,
+      id TEXT PRIMARY KEY, name TEXT NOT NULL, email TEXT UNIQUE NOT NULL, username TEXT,
       password TEXT NOT NULL, role TEXT NOT NULL, title TEXT, department TEXT,
       created_at TEXT NOT NULL, must_change_password INTEGER NOT NULL DEFAULT 0
     );
@@ -148,6 +148,11 @@ async function initializeDatabase() {
   if (!userColumns.some((column: any) => column.name === 'must_change_password')) {
     await db.exec('ALTER TABLE users ADD COLUMN must_change_password INTEGER NOT NULL DEFAULT 0');
   }
+  if (!userColumns.some((column: any) => column.name === 'username')) {
+    await db.exec('ALTER TABLE users ADD COLUMN username TEXT');
+  }
+  await db.exec("UPDATE users SET username=lower(email) WHERE username IS NULL OR username=''");
+  await db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username)');
 
   // Remove legacy demo accounts and their personal data from existing databases.
   await withTransaction(async () => {
@@ -515,7 +520,8 @@ async function startServer() {
     const password = String(req.body?.password || '');
     if (!identifier || !password) return res.status(400).json({ error: 'Indique usuario y contraseña.' });
     const user = await db.get<any>(
-      'SELECT * FROM users WHERE lower(email)=? OR lower(name)=? OR (?=\'jefe\' AND role=\'jefe\') LIMIT 1', identifier, identifier, identifier,
+      "SELECT * FROM users WHERE lower(username)=? OR lower(email)=? OR lower(name)=? LIMIT 1",
+      identifier, identifier, identifier,
     );
     if (!user || !bcrypt.compareSync(password, user.password)) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
@@ -526,15 +532,15 @@ async function startServer() {
   });
 
   app.post('/api/auth/register', async (req, res) => {
-    const { name, email, password, title, department } = req.body || {};
+    const { name, password, title, department } = req.body || {};
     const cleanName = String(name || '').trim();
-    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanUsername = String(req.body?.username || '').trim().toLowerCase();
     const requestedRole = String(req.body?.role || 'especialista');
-    if (!cleanName || !cleanEmail || !['jefe', 'especialista'].includes(requestedRole)) {
-      return res.status(400).json({ error: 'Nombre, correo y perfil válido son obligatorios.' });
+    if (!cleanName || !/^[a-z0-9._-]{3,32}$/.test(cleanUsername) || !['jefe', 'especialista'].includes(requestedRole)) {
+      return res.status(400).json({ error: 'Indique nombre completo y un usuario de 3 a 32 caracteres (letras, números, punto, guion o guion bajo).' });
     }
-    if (await db.get('SELECT id FROM users WHERE lower(email)=?', cleanEmail)) {
-      return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
+    if (await db.get('SELECT id FROM users WHERE lower(username)=?', cleanUsername)) {
+      return res.status(409).json({ error: 'Ese nombre de usuario ya está en uso.' });
     }
     const role = requestedRole as Role;
     let cleanPassword = String(password || '');
@@ -548,17 +554,18 @@ async function startServer() {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
     }
     const user = {
-      id: `u_${randomUUID()}`, name: cleanName, email: cleanEmail, role,
-      title: String(title || (role === 'jefe' ? 'Jefe de Operaciones' : 'Especialista')),
+      id: `u_${randomUUID()}`, name: cleanName, username: cleanUsername, email: cleanUsername, role,
+      title: String(title || (role === 'jefe' ? 'Director' : 'Especialista')),
       department: String(department || ''), created_at: now(), must_change_password: mustChangePassword,
     };
     await db.run(
-      'INSERT INTO users (id,name,email,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?)',
-      user.id, user.name, user.email, bcrypt.hashSync(cleanPassword, 12),
+      'INSERT INTO users (id,name,email,username,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      user.id, user.name, user.email, user.username, bcrypt.hashSync(cleanPassword, 12),
       user.role, user.title, user.department, user.created_at, mustChangePassword,
     );
     const payload: AuthPayload = { id: user.id, name: user.name, email: user.email, role: user.role };
-    return res.status(201).json({ token: jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL }), user: publicUser(user), mustChangePassword: mustChangePassword === 1 });
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL });
+    return res.status(201).json({ token, user: publicUser(user), mustChangePassword: mustChangePassword === 1 });
   });
 
   app.use('/api', authenticate);
@@ -581,15 +588,25 @@ async function startServer() {
 
   app.post('/api/users', allowRoles('jefe'), async (req: AuthRequest, res) => {
     const name = String(req.body?.name || '').trim();
-    const email = String(req.body?.email || '').trim().toLowerCase();
+    const username = String(req.body?.username || '').trim().toLowerCase();
     const role = String(req.body?.role || 'especialista');
-    if (!name || !email || !['jefe', 'especialista'].includes(role)) return res.status(400).json({ error: 'Datos de usuario inválidos.' });
-    if (await db.get('SELECT id FROM users WHERE lower(email)=?', email)) return res.status(409).json({ error: 'Ya existe una cuenta con ese correo.' });
+    if (!name || !/^[a-z0-9._-]{3,32}$/.test(username) || !['jefe', 'especialista'].includes(role)) {
+      return res.status(400).json({ error: 'Indique nombre completo y un usuario válido (3 a 32 caracteres).' });
+    }
+    if (await db.get('SELECT id FROM users WHERE lower(username)=?', username)) return res.status(409).json({ error: 'Ese nombre de usuario ya está en uso.' });
     const mustChangePassword = role === 'jefe' ? 1 : 0;
     const password = role === 'jefe' ? 'jefe' : String(req.body?.password || '');
     if (role !== 'jefe' && password.length < 8) return res.status(400).json({ error: 'La contraseña debe tener al menos 8 caracteres.' });
-    const user = { id: `u_${randomUUID()}`, name, email, role, title: String(req.body?.title || ''), department: String(req.body?.department || ''), created_at: now(), must_change_password: mustChangePassword };
-    await db.run('INSERT INTO users (id,name,email,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?)', user.id, name, email, bcrypt.hashSync(password, 12), role, user.title, user.department, user.created_at, mustChangePassword);
+    const user = {
+      id: `u_${randomUUID()}`, name, username, email: username, role,
+      title: String(req.body?.title || (role === 'jefe' ? 'Director' : 'Especialista')),
+      department: String(req.body?.department || ''), created_at: now(), must_change_password: mustChangePassword,
+    };
+    await db.run(
+      'INSERT INTO users (id,name,email,username,password,role,title,department,created_at,must_change_password) VALUES (?,?,?,?,?,?,?,?,?,?)',
+      user.id, name, username, username, bcrypt.hashSync(password, 12), role,
+      user.title, user.department, user.created_at, mustChangePassword,
+    );
     return res.status(201).json({ ok: true, user: publicUser(user) });
   });
 
