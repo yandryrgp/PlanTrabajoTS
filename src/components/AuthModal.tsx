@@ -58,7 +58,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!regName.trim() || !regEmail.trim() || !regPassword.trim()) {
+    if (!regName.trim() || !regEmail.trim() || (role === 'especialista' && !regPassword.trim())) {
       setErrorMsg('Debe completar el nombre, correo y contraseña.');
       return;
     }
@@ -66,7 +66,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     const res = await AuthService.register({
       name: regName,
       email: regEmail,
-      password: regPassword,
+      password: role === 'jefe' ? 'jefe' : regPassword,
       role,
       title: regTitle || (role === 'especialista' ? 'Especialista' : 'Jefe de Operaciones'),
       department: regDepartment || 'Área Operativa'
@@ -106,7 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </span>
               </div>
               <p className="text-xs text-slate-300">
-                {tab === 'login' ? 'Inicie sesión con su cuenta para continuar' : 'Cree su cuenta de Especialista'}
+                {tab === 'login' ? 'Inicie sesión con su cuenta para continuar' : 'Cree su cuenta de acceso'}
               </p>
             </div>
           </div>
@@ -133,7 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => { setTab('register'); setRole('especialista'); setErrorMsg(''); }}
+              onClick={() => { setTab('register'); setRole(initialRole); setErrorMsg(''); }}
               className={`flex-1 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                 tab === 'register' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-400 hover:text-white'
               }`}
@@ -174,7 +174,6 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => setRole('jefe')}
-                disabled={tab === 'register'}
                 className={`p-2.5 rounded-xl border text-xs font-semibold flex items-center justify-center gap-2 transition-all ${
                   role === 'jefe'
                     ? 'border-violet-600 bg-violet-50/50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 shadow-xs ring-1 ring-violet-500'
@@ -226,6 +225,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
+              {role === 'jefe' && <p className="text-xs text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 rounded-lg p-3">La cuenta Jefe se creará con la contraseña inicial <strong>jefe</strong> y deberá cambiarla en su primer acceso. Esta opción solo estará disponible si aún no existe un Jefe.</p>}
               <button
                 type="submit"
                 className="w-full py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-2 transition-all shadow-md shadow-indigo-600/30"
@@ -309,10 +309,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   </label>
                   <input
                     type="password"
-                    required
-                    minLength={8}
-                    placeholder="Al menos 8 caracteres"
-                    value={regPassword}
+                    required={role === 'especialista'}
+                    minLength={role === 'especialista' ? 8 : undefined}
+                    placeholder={role === 'jefe' ? 'Contraseña inicial: jefe' : 'Al menos 8 caracteres'}
+                    value={role === 'jefe' ? 'jefe' : regPassword}
+                    disabled={role === 'jefe'}
                     onChange={(e) => setRegPassword(e.target.value)}
                     className="w-full px-3.5 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 font-mono"
                   />
