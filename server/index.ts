@@ -606,7 +606,7 @@ async function startServer() {
     return res.json(await mapPlan(row, req.auth!.role === 'jefe'));
   });
 
-  app.post('/api/plan/draft', allowRoles('especialista'), saveDraft);
+  app.post('/api/plan/save', allowRoles('especialista'), saveDraft);
   app.post('/api/plan/send', allowRoles('especialista'), submitPlan);
 
   app.post('/api/plan/review', allowRoles('jefe'), async (req: AuthRequest, res) => {
