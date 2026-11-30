@@ -58,6 +58,7 @@ class SQLiteService {
   private draftWriteQueues = new Map<string, Promise<void>>();
   private pendingWritePromises = new Set<Promise<unknown>>();
   private writeErrors = new Map<string, Error>();
+  private readonly draftOutboxKey = 'plantrabajo_draft_outbox_v1';
 
   constructor() {
     try {
@@ -102,6 +103,9 @@ class SQLiteService {
     this.syncInProgress = true;
     const mutationVersionAtStart = this.cacheMutationVersion;
     try {
+      // Reenviar borradores que quedaron pendientes si el navegador se cerró
+      // antes de que el servidor confirmara el guardado anterior.
+      await this.replayPendingDrafts();
       const res = await apiFetch('/api/bootstrap');
       if (!res.ok) {
         if (res.status === 401 || res.status === 403) this.serverAvailable = false;
@@ -214,6 +218,55 @@ class SQLiteService {
 
   // --- PLANS & TASKS ---
 
+  private readDraftOutbox(): PlanTrabajo[] {
+    try {
+      const raw = localStorage.getItem(this.draftOutboxKey);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private writeDraftOutbox(plan: PlanTrabajo): void {
+    const drafts = this.readDraftOutbox();
+    const key = `${plan.especialista.trim().toLowerCase()}::${plan.mes.trim().toLowerCase()}`;
+    const next = drafts.filter(item =>
+      `${item.especialista.trim().toLowerCase()}::${item.mes.trim().toLowerCase()}` !== key
+    );
+    next.push(plan);
+    // Se escribe antes de iniciar la petición de red: sobrevive al cierre del navegador.
+    localStorage.setItem(this.draftOutboxKey, JSON.stringify(next));
+  }
+
+  private removeDraftOutbox(plan: PlanTrabajo): void {
+    const remaining = this.readDraftOutbox().filter(item => {
+      const samePlan = item.especialista.trim().toLowerCase() === plan.especialista.trim().toLowerCase()
+        && item.mes.trim().toLowerCase() === plan.mes.trim().toLowerCase();
+      return !(samePlan && item.updatedAt === plan.updatedAt);
+    });
+    if (remaining.length) localStorage.setItem(this.draftOutboxKey, JSON.stringify(remaining));
+    else localStorage.removeItem(this.draftOutboxKey);
+  }
+
+  private async replayPendingDrafts(): Promise<void> {
+    const pending = this.readDraftOutbox();
+    for (const plan of pending) {
+      const response = await apiFetch('/api/plan/draft', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(plan),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        throw new Error(typeof result.error === 'string'
+          ? result.error
+          : `No se pudo recuperar el borrador (HTTP ${response.status}).`);
+      }
+      this.removeDraftOutbox(plan);
+    }
+  }
+
   getSpecialistCurrentPlan(specialistName: string, month: string = 'Noviembre 2026'): PlanTrabajo {
     const cleanSpec = (specialistName || '').trim().toLowerCase();
     const cleanMonth = (month || '').trim().toLowerCase();
@@ -257,6 +310,9 @@ class SQLiteService {
     }
 
     this.saveLocalCache();
+    // Outbox durable: si se cierra la pestaña durante el POST, el último estado
+    // queda almacenado para reenviarse en el próximo inicio de sesión.
+    this.writeDraftOutbox(updatedPlan);
 
     // Serialize draft writes per specialist/month. Otherwise a slower older
     // request can arrive after a newer one and replace the latest task list.
@@ -280,6 +336,7 @@ class SQLiteService {
         }
         this.serverAvailable = true;
         this.writeErrors.delete('/api/plan/draft');
+        this.removeDraftOutbox(updatedPlan);
       } catch (error) {
         const normalized = error instanceof Error ? error : new Error(String(error));
         this.writeErrors.set('/api/plan/draft', normalized);
