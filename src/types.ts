@@ -98,6 +98,7 @@ export interface UserAccount {
   id: string;
   name: string;
   email: string;
+  username?: string;
   password: string;
   role: UserRole;
   title?: string;
