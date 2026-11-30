@@ -80,13 +80,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
-  const handleDemoFill = (email: string, pass: string, demoRole: UserRole) => {
-    setTab('login');
-    setRole(demoRole);
-    setLoginEmail(email);
-    setLoginPassword(pass);
-    setErrorMsg('');
-  };
+
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 animate-fadeIn">
@@ -233,40 +227,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <ArrowRight className="w-4 h-4" />
               </button>
 
-              {/* Demo Accounts Quick Selection */}
-              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <span className="text-[11px] font-semibold text-slate-500 block text-center">
-                  Cuentas Demo para Pruebas Rápidas:
-                </span>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleDemoFill('carlos@empresa.cu', '1234', 'especialista')}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] text-left transition-colors"
-                  >
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block truncate">Ing. Carlos Mendoza</span>
-                    <span className="text-slate-400 text-[10px] block">Especialista (1234)</span>
-                  </button>
 
-                  <button
-                    type="button"
-                    onClick={() => handleDemoFill('ana@empresa.cu', '1234', 'especialista')}
-                    className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-[11px] text-left transition-colors"
-                  >
-                    <span className="font-bold text-slate-800 dark:text-slate-200 block truncate">Lic. Ana Pérez</span>
-                    <span className="text-slate-400 text-[10px] block">Especialista (1234)</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => handleDemoFill('jefe@empresa.cu', 'jefe', 'jefe')}
-                    className="p-2 rounded-xl bg-violet-50 hover:bg-violet-100 dark:bg-violet-950/60 dark:hover:bg-violet-900/60 text-[11px] text-left transition-colors border border-violet-200 dark:border-violet-900"
-                  >
-                    <span className="font-bold text-violet-800 dark:text-violet-200 block truncate">Ing. Roberto Gómez</span>
-                    <span className="text-violet-500 text-[10px] block">Jefe (jefe)</span>
-                  </button>
-                </div>
-              </div>
             </form>
           )}
 
