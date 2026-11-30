@@ -56,6 +56,8 @@ class SQLiteService {
   private pendingWrites = 0;
   private cacheMutationVersion = 0;
   private draftWriteQueues = new Map<string, Promise<void>>();
+  private pendingWritePromises = new Set<Promise<unknown>>();
+  private writeErrors = new Map<string, Error>();
 
   constructor() {
     try {
@@ -108,12 +110,12 @@ class SQLiteService {
       const data = (await res.json()) as BootstrapPayload;
       // A bootstrap request may have started before a local write. Never let
       // that older response replace newer in-memory edits or pending writes.
-      if (this.pendingWrites > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
+      if (this.pendingWrites > 0 || this.writeErrors.size > 0 || mutationVersionAtStart !== this.cacheMutationVersion) return;
 
       const nextCache: BootstrapPayload = {
         dbPath: data.dbPath || 'data/plantrabajo.db',
         users: data.users || [],
-        projects: data.projects?.length ? data.projects : DEFAULT_PROJECTS,
+        projects: Array.isArray(data.projects) ? data.projects : DEFAULT_PROJECTS,
         directives: data.directives || [],
         assignedTasks: data.assignedTasks || [],
         templateTasks: data.templateTasks?.length ? data.templateTasks : DEFAULT_TEMPLATE,
@@ -143,24 +145,71 @@ class SQLiteService {
     }
   }
 
+  private trackPendingWrite<T>(promise: Promise<T>): Promise<T> {
+    this.pendingWritePromises.add(promise);
+    void promise.then(
+      () => this.pendingWritePromises.delete(promise),
+      () => this.pendingWritePromises.delete(promise),
+    );
+    return promise;
+  }
+
+  private reportWriteFailure(error: unknown): void {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error('[PlanTrabajo] Error de persistencia:', error);
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('plantrabajo:persistence-error', { detail: message }));
+    }
+  }
+
+  private fireAndReport(promise: Promise<unknown>): void {
+    void promise.catch((error) => this.reportWriteFailure(error));
+  }
+
+  async flushPendingWrites(): Promise<void> {
+    let firstError: Error | null = null;
+    while (this.pendingWritePromises.size > 0) {
+      const results = await Promise.allSettled([...this.pendingWritePromises]);
+      for (const result of results) {
+        if (result.status === 'rejected' && !firstError) {
+          firstError = result.reason instanceof Error ? result.reason : new Error(String(result.reason));
+        }
+      }
+    }
+    if (this.writeErrors.size > 0) {
+      firstError ||= this.writeErrors.values().next().value || null;
+    }
+    if (firstError) throw firstError;
+  }
+
   private async postJson(url: string, body?: unknown, method: string = 'POST'): Promise<void> {
     this.pendingWrites++;
     this.cacheMutationVersion++;
-    try {
-      const response = await apiFetch(url, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      });
-      if (!response.ok) {
+    const request = (async () => {
+      try {
+        const response = await apiFetch(url, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: body !== undefined ? JSON.stringify(body) : undefined,
+        });
         const detail = await response.json().catch(() => ({}));
-        console.error(`API ${url} failed (${response.status}):`, detail.error || response.statusText);
+        if (!response.ok) {
+          throw new Error(typeof detail.error === 'string'
+            ? detail.error
+            : `La API rechazó ${url} (HTTP ${response.status}).`);
+        }
+        this.writeErrors.delete(url);
+        this.serverAvailable = true;
+      } catch (error) {
+        const normalized = error instanceof Error ? error : new Error(String(error));
+        this.writeErrors.set(url, normalized);
+        this.serverAvailable = false;
+        throw normalized;
+      } finally {
+        this.pendingWrites = Math.max(0, this.pendingWrites - 1);
       }
-    } catch {
-      // offline fallback relies on localStorage cache
-    } finally {
-      this.pendingWrites = Math.max(0, this.pendingWrites - 1);
-    }
+    })();
+    return this.trackPendingWrite(request);
   }
 
   // --- PLANS & TASKS ---
@@ -190,7 +239,11 @@ class SQLiteService {
     return this.getDefaultPlan(specialistName, month);
   }
 
+<<<<<<< HEAD
     async saveDraftPlan(plan: PlanTrabajo): Promise<void> {
+=======
+  async saveDraftPlan(plan: PlanTrabajo): Promise<void> {
+>>>>>>> 9d9fa7f1aba804fece324813ca9a9c1005e957d9
     const now = new Date().toISOString();
     const updatedPlan = { ...plan, updatedAt: now };
 
@@ -229,15 +282,19 @@ class SQLiteService {
             : `El servidor rechazó el guardado (HTTP ${response.status}).`);
         }
         this.serverAvailable = true;
+        this.writeErrors.delete('/api/plan/draft');
       } catch (error) {
+        const normalized = error instanceof Error ? error : new Error(String(error));
+        this.writeErrors.set('/api/plan/draft', normalized);
         this.serverAvailable = false;
-        throw error;
+        throw normalized;
       } finally {
         this.pendingWrites = Math.max(0, this.pendingWrites - 1);
       }
     });
 
     this.draftWriteQueues.set(queueKey, currentWrite);
+    this.trackPendingWrite(currentWrite);
     try {
       await currentWrite;
     } finally {
@@ -333,12 +390,12 @@ class SQLiteService {
     });
 
     this.emit();
-    void this.postJson('/api/plan/review', {
+    this.fireAndReport(this.postJson('/api/plan/review', {
       fileName: fileNameOrId,
       status,
       commentText,
       author,
-    }).then(() => this.syncFromServer());
+    }).then(() => this.syncFromServer()));
   }
 
   deleteSentPlansByMonth(especialista: string, mes: string): number {
@@ -348,7 +405,7 @@ class SQLiteService {
     );
     const deleted = before - this.cache.sentPlans.length;
     this.emit();
-    void this.postJson('/api/plan/delete-month', { especialista, mes });
+    this.fireAndReport(this.postJson('/api/plan/delete-month', { especialista, mes }));
     return deleted;
   }
 
@@ -357,20 +414,20 @@ class SQLiteService {
     this.cache.sentPlans = this.cache.sentPlans.filter((sp) => sp.sentBy !== especialista);
     const deleted = before - this.cache.sentPlans.length;
     this.emit();
-    void this.postJson('/api/plan/delete-person', { especialista });
+    this.fireAndReport(this.postJson('/api/plan/delete-person', { especialista }));
     return deleted;
   }
 
   // --- PROJECTS ---
 
   getProjects(): ProjectCatalogItem[] {
-    return this.cache.projects.length ? this.cache.projects : DEFAULT_PROJECTS;
+    return this.cache.projects;
   }
 
-  saveProjects(projects: ProjectCatalogItem[]): void {
-    this.cache.projects = projects;
+  saveProjects(projects: ProjectCatalogItem[]): Promise<void> {
+    this.cache.projects = [...projects];
     this.emit();
-    void this.postJson('/api/projects', projects, 'PUT');
+    return this.postJson('/api/projects', projects, 'PUT');
   }
 
   // --- DIRECTIVES ---
@@ -396,14 +453,14 @@ class SQLiteService {
       targetRole: 'especialista',
     });
     this.emit();
-    void this.postJson('/api/directives', { title, content, priority }).then(() => this.syncFromServer());
+    this.fireAndReport(this.postJson('/api/directives', { title, content, priority }).then(() => this.syncFromServer()));
     return newDir;
   }
 
   deleteDirective(id: string): void {
     this.cache.directives = this.cache.directives.filter((d) => d.id !== id);
     this.emit();
-    void this.postJson(`/api/directives/${encodeURIComponent(id)}`, undefined, 'DELETE');
+    this.fireAndReport(this.postJson(`/api/directives/${encodeURIComponent(id)}`, undefined, 'DELETE'));
   }
 
   // --- ASSIGNED TASKS ---
@@ -430,14 +487,14 @@ class SQLiteService {
     });
 
     this.emit();
-    void this.postJson('/api/assigned-tasks', task).then(() => this.syncFromServer());
+    this.fireAndReport(this.postJson('/api/assigned-tasks', task).then(() => this.syncFromServer()));
     return newTask;
   }
 
   deleteAssignedTask(id: string): void {
     this.cache.assignedTasks = this.cache.assignedTasks.filter((t) => t.id !== id);
     this.emit();
-    void this.postJson(`/api/assigned-tasks/${encodeURIComponent(id)}`, undefined, 'DELETE');
+    this.fireAndReport(this.postJson(`/api/assigned-tasks/${encodeURIComponent(id)}`, undefined, 'DELETE'));
   }
 
   // --- TEMPLATE TASKS ---
@@ -449,7 +506,7 @@ class SQLiteService {
   saveInternalTaskTemplate(template: InternalTaskTemplateItem[]): void {
     this.cache.templateTasks = template;
     this.emit();
-    void this.postJson('/api/template-tasks', template, 'PUT');
+    this.fireAndReport(this.postJson('/api/template-tasks', template, 'PUT'));
   }
 
   // --- NOTIFICATIONS ---
@@ -492,7 +549,7 @@ class SQLiteService {
       n.id === id ? { ...n, read: true } : n
     );
     this.emit();
-    void this.postJson(`/api/notifications/read/${encodeURIComponent(id)}`);
+    this.fireAndReport(this.postJson(`/api/notifications/read/${encodeURIComponent(id)}`));
   }
 
   clearNotificationsForUser(user: UserAccount | null): void {
@@ -509,7 +566,7 @@ class SQLiteService {
       return false;
     });
     this.emit();
-    void this.postJson('/api/notifications/clear', { user });
+    this.fireAndReport(this.postJson('/api/notifications/clear', { user }));
   }
 
   // --- USERS & SECURITY ---
@@ -522,13 +579,13 @@ class SQLiteService {
       this.cache.users = [...this.cache.users, user];
     }
     this.saveLocalCache();
-    void this.postJson('/api/users', user);
+    this.fireAndReport(this.postJson('/api/users', user));
   }
 
   saveBossPassword(password: string): void {
     this.cache.bossPassword = password.trim();
     this.saveLocalCache();
-    void this.postJson('/api/security/boss-password', { password });
+    this.fireAndReport(this.postJson('/api/security/boss-password', { password }));
   }
 
   // --- DATABASE STATS & PATH ---

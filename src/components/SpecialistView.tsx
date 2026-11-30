@@ -112,14 +112,17 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     return sqliteService.subscribe(refreshBossData);
   }, [plan.especialista, plan.mes]);
 
-  // Autosave timer every 12 seconds
+  // Autosave timer every 12 seconds. Confirm the server write before showing success.
   useEffect(() => {
     const timer = setInterval(() => {
-      if (plan.tareas && plan.tareas.length > 0) {
-        SharedStorage.saveAutosave(plan);
-        setAutosaveNotice(`Autoguardado de sesión (${new Date().toLocaleTimeString()})`);
+      void SharedStorage.saveAutosave(plan).then(() => {
+        setAutosaveNotice(`Guardado confirmado (${new Date().toLocaleTimeString()})`);
         setTimeout(() => setAutosaveNotice(null), 3500);
-      }
+      }).catch((error) => {
+        const message = error instanceof Error ? error.message : 'Error desconocido.';
+        setAutosaveNotice(`No se pudo guardar el borrador: ${message}`);
+        window.dispatchEvent(new CustomEvent('plantrabajo:persistence-error', { detail: message }));
+      });
     }, 12000);
     return () => clearInterval(timer);
   }, [plan]);
