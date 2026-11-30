@@ -1,6 +1,6 @@
 import { 
   PlanTrabajo, SentPlan, ProjectCatalogItem, PlanStatus, ReviewComment, 
-  BossDirective, AssignedTask, InternalTaskTemplateItem, AppNotification 
+  BossDirective, AssignedTask, InternalTaskTemplateItem, AppNotification, UserAccount 
 } from '../types';
 
 const STORAGE_KEYS = {
@@ -508,6 +508,60 @@ export const SharedStorage = {
     const current = this.getNotifications();
     const updated = current.map(n => n.id === id ? { ...n, read: true } : n);
     localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(updated));
+  },
+
+  getNotificationsForUser(user: UserAccount | null): AppNotification[] {
+    const all = this.getNotifications();
+    if (!user) return [];
+
+    return all.filter(n => {
+      // If user is Jefe, only receives notifications targeted to Jefe or to all
+      if (user.role === 'jefe') {
+        return n.targetRole === 'jefe' || n.targetRole === 'all';
+      }
+
+      // If user is Especialista
+      if (user.role === 'especialista') {
+        // Exclude notifications targeted exclusively to Jefe
+        if (n.targetRole === 'jefe') {
+          return false;
+        }
+
+        // If notification has a specific targetUser, it must match this specialist's name or email
+        if (n.targetUser && n.targetUser !== 'ALL') {
+          const targetClean = n.targetUser.trim().toLowerCase();
+          const userNameClean = user.name.trim().toLowerCase();
+          const userEmailClean = user.email.trim().toLowerCase();
+          return targetClean === userNameClean || targetClean === userEmailClean;
+        }
+
+        // If targetUser is not specified or ALL, but targetRole is 'especialista' or 'all'
+        return n.targetRole === 'especialista' || n.targetRole === 'all';
+      }
+
+      return false;
+    });
+  },
+
+  clearNotificationsForUser(user: UserAccount | null): void {
+    if (!user) return;
+    const all = this.getNotifications();
+    const remaining = all.filter(n => {
+      if (user.role === 'jefe') {
+        return !(n.targetRole === 'jefe' || n.targetRole === 'all');
+      }
+      if (user.role === 'especialista') {
+        if (n.targetRole === 'jefe') return true; // keep boss notifs intact
+        if (n.targetUser && n.targetUser !== 'ALL') {
+          const targetClean = n.targetUser.trim().toLowerCase();
+          const isThisUser = targetClean === user.name.trim().toLowerCase() || targetClean === user.email.trim().toLowerCase();
+          return !isThisUser;
+        }
+        return false;
+      }
+      return true;
+    });
+    localStorage.setItem(STORAGE_KEYS.NOTIFICATIONS, JSON.stringify(remaining));
   },
 
   clearAllNotifications(): void {

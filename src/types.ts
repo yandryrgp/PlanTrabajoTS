@@ -91,3 +91,16 @@ export interface AppNotification {
   targetRole: 'especialista' | 'jefe' | 'all';
   targetUser?: string;
 }
+
+export type UserRole = 'especialista' | 'jefe';
+
+export interface UserAccount {
+  id: string;
+  name: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  title?: string;
+  department?: string;
+  createdAt: string;
+}

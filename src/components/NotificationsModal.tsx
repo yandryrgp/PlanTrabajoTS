@@ -1,6 +1,6 @@
 import React from 'react';
 import { Bell, X, Check, Trash2, Megaphone, BookmarkCheck, FileText, CheckCircle2 } from 'lucide-react';
-import { AppNotification } from '../types';
+import { AppNotification, UserAccount } from '../types';
 import { SharedStorage } from '../services/sharedStorage';
 
 interface NotificationsModalProps {
@@ -8,13 +8,15 @@ interface NotificationsModalProps {
   onClose: () => void;
   notifications: AppNotification[];
   onNotificationsChange: (notifs: AppNotification[]) => void;
+  currentUser?: UserAccount | null;
 }
 
 export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   isOpen,
   onClose,
   notifications,
-  onNotificationsChange
+  onNotificationsChange,
+  currentUser
 }) => {
   if (!isOpen) return null;
 
@@ -24,7 +26,11 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
   };
 
   const handleClearAll = () => {
-    SharedStorage.clearAllNotifications();
+    if (currentUser) {
+      SharedStorage.clearNotificationsForUser(currentUser);
+    } else {
+      SharedStorage.clearAllNotifications();
+    }
     onNotificationsChange([]);
   };
 
@@ -54,8 +60,12 @@ export const NotificationsModal: React.FC<NotificationsModalProps> = ({
               <Bell className="w-4 h-4" />
             </div>
             <div>
-              <h2 className="text-base font-bold">Centro de Notificaciones</h2>
-              <p className="text-xs text-slate-400">{notifications.filter(n => !n.read).length} no leídas</p>
+              <h2 className="text-base font-bold">
+                Notificaciones {currentUser ? `(${currentUser.name})` : ''}
+              </h2>
+              <p className="text-xs text-slate-400">
+                {notifications.filter(n => !n.read).length} no leídas dirigidas a su cuenta
+              </p>
             </div>
           </div>
 

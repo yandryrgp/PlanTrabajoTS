@@ -5,7 +5,7 @@ import {
   Calendar, User, Clock, CheckCircle2, AlertCircle, FileText,
   Megaphone, BookmarkCheck, Check, AlertTriangle, XCircle, ChevronDown, ChevronUp
 } from 'lucide-react';
-import { PlanTrabajo, TareaItem, ProjectCatalogItem, BossDirective, AssignedTask, PlanStatus } from '../types';
+import { PlanTrabajo, TareaItem, ProjectCatalogItem, BossDirective, AssignedTask, PlanStatus, UserAccount } from '../types';
 import { parseDuration, formatDurationTotal } from '../utils/durationParser';
 import { exportPlanToPdf } from '../utils/pdfExporter';
 import { SharedStorage } from '../services/sharedStorage';
@@ -18,6 +18,8 @@ interface SpecialistViewProps {
   projects: ProjectCatalogItem[];
   onUpdateProjects: (newProjects: ProjectCatalogItem[]) => void;
   sharedFolderPath: string;
+  currentUser?: UserAccount | null;
+  onSwitchUser?: () => void;
 }
 
 export const SpecialistView: React.FC<SpecialistViewProps> = ({
@@ -25,7 +27,9 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   onUpdatePlan,
   projects,
   onUpdateProjects,
-  sharedFolderPath
+  sharedFolderPath,
+  currentUser,
+  onSwitchUser
 }) => {
   const [history, setHistory] = useState<PlanTrabajo[]>([]);
   const [isProjectManagerOpen, setIsProjectManagerOpen] = useState(false);
@@ -472,19 +476,49 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
       <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-6">
         
         <div className="space-y-4 flex-1">
-          <div className="flex items-center gap-2 flex-wrap">
-            <span className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">
-              Perfil Especialista
-            </span>
-            {getStatusBadge(plan.status)}
-            <span className="text-xs font-mono text-slate-400">Schema v{plan.schemaVersion || 1}</span>
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 text-xs font-semibold">
+                Perfil Especialista
+              </span>
+              {getStatusBadge(plan.status)}
+              <span className="text-xs font-mono text-slate-400">Schema v{plan.schemaVersion || 1}</span>
+            </div>
+
+            {currentUser && (
+              <div className="flex items-center gap-2 text-xs bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900/50 px-2.5 py-1 rounded-xl">
+                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                <span className="text-slate-600 dark:text-slate-300">
+                  Sesión activa: <strong className="text-indigo-700 dark:text-indigo-300">{currentUser.name}</strong>
+                </span>
+                {onSwitchUser && (
+                  <button 
+                    onClick={onSwitchUser}
+                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold ml-1"
+                  >
+                    (Cambiar)
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-indigo-500" /> Especialista Responsable
-              </label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="text-xs font-medium text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+                  <User className="w-3.5 h-3.5 text-indigo-500" /> Especialista Responsable
+                </label>
+                {currentUser && plan.especialista !== currentUser.name && (
+                  <button
+                    type="button"
+                    onClick={() => handleHeaderChange('especialista', currentUser.name)}
+                    className="text-[10px] text-indigo-600 dark:text-indigo-400 hover:underline font-semibold"
+                  >
+                    Usar mi nombre ({currentUser.name})
+                  </button>
+                )}
+              </div>
               <input
                 type="text"
                 value={plan.especialista}

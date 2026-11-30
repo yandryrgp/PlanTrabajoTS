@@ -5,7 +5,7 @@ import {
   ChevronRight, Eye, LayoutDashboard, BarChart3, Inbox, Lock, 
   KeyRound, MessageSquare, History, Check, XCircle, Clock
 } from 'lucide-react';
-import { SentPlan, PlanTrabajo, PlanStatus, BossDirective, AssignedTask, InternalTaskTemplateItem, ProjectCatalogItem } from '../types';
+import { SentPlan, PlanTrabajo, PlanStatus, BossDirective, AssignedTask, InternalTaskTemplateItem, ProjectCatalogItem, UserAccount } from '../types';
 import { SharedStorage } from '../services/sharedStorage';
 import { parseDuration, formatDurationTotal } from '../utils/durationParser';
 import { exportPlanToPdf } from '../utils/pdfExporter';
@@ -17,12 +17,14 @@ interface BossViewProps {
   sharedFolderPath: string;
   onLockSession: () => void;
   projects: ProjectCatalogItem[];
+  currentUser?: UserAccount | null;
 }
 
 export const BossView: React.FC<BossViewProps> = ({ 
   sharedFolderPath, 
   onLockSession,
-  projects
+  projects,
+  currentUser
 }) => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'plans' | 'analytics'>('dashboard');
   
@@ -134,11 +136,12 @@ export const BossView: React.FC<BossViewProps> = ({
   const handleReviewAction = (status: PlanStatus) => {
     if (!activePlanToView) return;
     setIsSubmittingReview(true);
+    const authorName = currentUser?.name || 'Jefe de Operaciones';
     SharedStorage.updatePlanStatusAndComments(
       activePlanToView.fileName,
       status,
       reviewCommentText.trim() || undefined,
-      'Jefe de Operaciones'
+      authorName
     );
     setReviewCommentText('');
     loadAllData();
@@ -190,11 +193,16 @@ export const BossView: React.FC<BossViewProps> = ({
         
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <span className="px-3 py-1 rounded-lg bg-violet-500/20 text-violet-300 text-xs font-semibold border border-violet-500/30">
                 Módulo Oficial de Jefatura y Supervisión
               </span>
               <span className="text-xs font-mono text-slate-400">Carpeta: {sharedFolderPath}</span>
+              {currentUser && (
+                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                  Supervisor: {currentUser.name}
+                </span>
+              )}
             </div>
             <h2 className="text-xl font-bold tracking-tight">Supervisión, Auditoría y Gestión de Planes</h2>
           </div>

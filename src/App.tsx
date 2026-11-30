@@ -6,20 +6,46 @@ import { SharedFolderSettingsModal } from './components/SharedFolderSettingsModa
 import { KeyboardShortcutsModal } from './components/KeyboardShortcutsModal';
 import { BossPasswordModal } from './components/BossPasswordModal';
 import { NotificationsModal } from './components/NotificationsModal';
+import { AuthModal } from './components/AuthModal';
 import { SharedStorage } from './services/sharedStorage';
-import { PlanTrabajo, ProjectCatalogItem, AppNotification } from './types';
+import { AuthService } from './services/authService';
+import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from './types';
 import { exportPlanToPdf } from './utils/pdfExporter';
 
 export default function App() {
-  const [activeProfile, setActiveProfile] = useState<'especialista' | 'jefe'>('especialista');
-  const [isBossUnlocked, setIsBossUnlocked] = useState<boolean>(false);
+  // Current authenticated user session (default to stored or first demo user)
+  const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
+    return AuthService.getCurrentUser() || AuthService.getUsers()[0];
+  });
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+
+  const [activeProfile, setActiveProfile] = useState<'especialista' | 'jefe'>(() => {
+    const user = AuthService.getCurrentUser();
+    return user?.role === 'jefe' ? 'jefe' : 'especialista';
+  });
+
+  const [isBossUnlocked, setIsBossUnlocked] = useState<boolean>(() => {
+    const user = AuthService.getCurrentUser();
+    return user?.role === 'jefe';
+  });
   const [isBossPasswordModalOpen, setIsBossPasswordModalOpen] = useState<boolean>(false);
 
-  const [currentPlan, setCurrentPlan] = useState<PlanTrabajo>(SharedStorage.getCurrentPlan());
+  const [currentPlan, setCurrentPlan] = useState<PlanTrabajo>(() => {
+    const plan = SharedStorage.getCurrentPlan();
+    const user = AuthService.getCurrentUser();
+    if (user && user.role === 'especialista' && plan.especialista !== user.name) {
+      return { ...plan, especialista: user.name };
+    }
+    return plan;
+  });
+
   const [projects, setProjects] = useState<ProjectCatalogItem[]>(SharedStorage.getProjects());
   const [sharedFolderPath, setSharedFolderPath] = useState<string>(SharedStorage.getSharedFolderPath());
   
-  const [notifications, setNotifications] = useState<AppNotification[]>(SharedStorage.getNotifications());
+  // Notifications filtered strictly for the authenticated user
+  const [notifications, setNotifications] = useState<AppNotification[]>(() => {
+    return SharedStorage.getNotificationsForUser(currentUser);
+  });
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
 
   const [isSharedSettingsOpen, setIsSharedSettingsOpen] = useState(false);
@@ -35,13 +61,15 @@ export default function App() {
     }
   }, [isDarkMode]);
 
-  // Periodic refresh for notifications and sent plan updates
+  // Periodic refresh for notifications targeted strictly to this user
   useEffect(() => {
-    const timer = setInterval(() => {
-      setNotifications(SharedStorage.getNotifications());
-    }, 5000);
+    const refreshNotifs = () => {
+      setNotifications(SharedStorage.getNotificationsForUser(currentUser));
+    };
+    refreshNotifs();
+    const timer = setInterval(refreshNotifs, 3000);
     return () => clearInterval(timer);
-  }, []);
+  }, [currentUser]);
 
   const handleUpdatePlan = (newPlan: PlanTrabajo) => {
     setCurrentPlan(newPlan);
@@ -55,10 +83,12 @@ export default function App() {
 
   const handleSelectProfile = (profile: 'especialista' | 'jefe') => {
     if (profile === 'jefe') {
-      if (isBossUnlocked) {
+      if (currentUser?.role === 'jefe') {
+        setIsBossUnlocked(true);
         setActiveProfile('jefe');
       } else {
-        setIsBossPasswordModalOpen(true);
+        // Only Jefe users can switch to Boss profile
+        return;
       }
     } else {
       setActiveProfile('especialista');
@@ -74,6 +104,36 @@ export default function App() {
   const handleLockBossSession = () => {
     setIsBossUnlocked(false);
     setActiveProfile('especialista');
+  };
+
+  const handleAuthSuccess = (user: UserAccount) => {
+    setCurrentUser(user);
+    setIsAuthModalOpen(false);
+    setNotifications(SharedStorage.getNotificationsForUser(user));
+
+    if (user.role === 'jefe') {
+      setIsBossUnlocked(true);
+      setActiveProfile('jefe');
+    } else {
+      setIsBossUnlocked(false);
+      setActiveProfile('especialista');
+      // Sincronizar el plan actual con el especialista que acaba de iniciar sesión
+      if (currentPlan.especialista !== user.name) {
+        const updated: PlanTrabajo = {
+          ...currentPlan,
+          especialista: user.name,
+          tareas: currentPlan.tareas.map(t => ({ ...t, especialista: user.name }))
+        };
+        handleUpdatePlan(updated);
+      }
+    }
+  };
+
+  const handleLogout = () => {
+    AuthService.logout();
+    setCurrentUser(null);
+    setIsBossUnlocked(false);
+    setIsAuthModalOpen(true);
   };
 
   // Global Keyboard Shortcuts
@@ -97,6 +157,7 @@ export default function App() {
         setIsShortcutsOpen(false);
         setIsBossPasswordModalOpen(false);
         setIsNotificationsOpen(false);
+        setIsAuthModalOpen(false);
       }
     };
 
@@ -118,6 +179,9 @@ export default function App() {
         onOpenNotifications={() => setIsNotificationsOpen(true)}
         unreadCount={unreadCount}
         isBossUnlocked={isBossUnlocked}
+        currentUser={currentUser}
+        onOpenAuth={() => setIsAuthModalOpen(true)}
+        onLogout={handleLogout}
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
       />
@@ -130,15 +194,26 @@ export default function App() {
             projects={projects}
             onUpdateProjects={handleUpdateProjects}
             sharedFolderPath={sharedFolderPath}
+            currentUser={currentUser}
+            onSwitchUser={() => setIsAuthModalOpen(true)}
           />
         ) : (
           <BossView
             sharedFolderPath={sharedFolderPath}
             onLockSession={handleLockBossSession}
             projects={projects}
+            currentUser={currentUser}
           />
         )}
       </main>
+
+      {/* Authentication Modal (Login / Register) */}
+      <AuthModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        onSuccess={handleAuthSuccess}
+        initialRole={activeProfile}
+      />
 
       <BossPasswordModal
         isOpen={isBossPasswordModalOpen}
@@ -151,6 +226,7 @@ export default function App() {
         onClose={() => setIsNotificationsOpen(false)}
         notifications={notifications}
         onNotificationsChange={setNotifications}
+        currentUser={currentUser}
       />
 
       <SharedFolderSettingsModal
