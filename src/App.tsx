@@ -65,7 +65,7 @@ export default function App() {
       setCurrentUser(null);
       setIsPasswordChangeRequired(false);
       setIsBossUnlocked(false);
-      setIsAuthModalOpen(true);
+      setIsAuthModalOpen(false);
     };
     window.addEventListener('plantrabajo:auth-expired', handleExpiredSession);
     return () => window.removeEventListener('plantrabajo:auth-expired', handleExpiredSession);
@@ -91,7 +91,7 @@ export default function App() {
       .catch(() => {
         if (!active) return;
         setRegistrationStatus('has-users');
-        setIsAuthModalOpen(true);
+        setIsAuthModalOpen(false);
       });
     return () => { active = false; };
   }, [currentUser?.id]);
@@ -263,7 +263,7 @@ export default function App() {
       setIsPasswordChangeRequired(false);
       setHasUnsavedPlanChanges(false);
       setIsBossUnlocked(false);
-      setIsAuthModalOpen(true);
+      setIsAuthModalOpen(false);
       window.alert(`No se pudieron cargar los datos de esta cuenta. ${detail}`);
     }
   };
@@ -317,7 +317,7 @@ export default function App() {
     AuthService.logout();
     setCurrentUser(null);
     setIsBossUnlocked(false);
-    setIsAuthModalOpen(true);
+    setIsAuthModalOpen(false);
   };
 
   // Global Keyboard Shortcuts
@@ -359,8 +359,8 @@ export default function App() {
         </div>
       );
     }
-    if (registrationStatus === 'empty' && !isAuthModalOpen) {
-      return <WelcomePage onCreateAccount={() => setIsAuthModalOpen(true)} />;
+    if (!isAuthModalOpen) {
+      return <WelcomePage onLogin={() => setIsAuthModalOpen(true)} />;
     }
     return (
       <div className="min-h-screen bg-slate-950">
@@ -369,7 +369,7 @@ export default function App() {
           onClose={() => setIsAuthModalOpen(false)}
           onSuccess={handleAuthSuccess}
           initialRole={activeProfile}
-          initialTab={registrationStatus === 'empty' ? 'register' : 'login'}
+          initialTab="login"
         />
       </div>
     );
