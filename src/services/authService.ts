@@ -56,14 +56,14 @@ export const AuthService = {
   },
 
   async register(data: {
-    name: string; email: string; password: string; role: UserRole;
+    name: string; username: string; password: string; role: UserRole;
     title?: string; department?: string;
   }): Promise<{ user?: UserAccount; error?: string }> {
     try {
       const response = await apiFetch('/api/auth/register', {
         method: 'POST',
         body: JSON.stringify({
-          name: data.name, email: data.email, password: data.password,
+          name: data.name, username: data.username, password: data.password,
           title: data.title, department: data.department, role: data.role,
         }),
       });
