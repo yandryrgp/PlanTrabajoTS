@@ -12,6 +12,7 @@ import { AuthService } from './services/authService';
 import { sqliteService } from './services/sqliteService';
 import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from './types';
 import { exportPlanToPdf } from './utils/pdfExporter';
+import { BrowserNotificationControls } from './components/BrowserNotificationControls';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
@@ -224,6 +225,8 @@ export default function App() {
         isDarkMode={isDarkMode}
         onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
       />
+
+      {currentUser && <BrowserNotificationControls notifications={notifications} />}
 
       <main className="pb-16">
         {activeProfile === 'especialista' ? (
