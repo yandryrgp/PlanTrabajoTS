@@ -20,8 +20,8 @@ export const SharedStorage = {
     ];
   },
 
-  saveProjects(projects: ProjectCatalogItem[]): void {
-    sqliteService.saveProjects(projects);
+  saveProjects(projects: ProjectCatalogItem[]): Promise<void> {
+    return sqliteService.saveProjects(projects);
   },
 
   getSharedFolderPath(): string {
@@ -140,10 +140,8 @@ export const SharedStorage = {
     // Handled in sqlite
   },
 
-  saveAutosave(plan: PlanTrabajo): void {
-    void sqliteService.saveDraftPlan(plan).catch((error) => {
-      console.warn('[PlanTrabajo] No se pudo guardar el autoguardado:', error);
-    });
+  saveAutosave(plan: PlanTrabajo): Promise<void> {
+    return sqliteService.saveDraftPlan(plan);
   },
 
   getAutosave(): { timestamp: number; plan: PlanTrabajo } | null {
