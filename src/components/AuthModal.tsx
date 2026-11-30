@@ -91,7 +91,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         {/* Header Banner */}
         <div className="px-6 py-6 bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white relative">
           <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-indigo-600/30 border border-indigo-500/40 flex items-center justify-center text-indigo-300 shadow-md">
+            <div className="rounded-xl bg-white px-2 py-1 shadow-md">
               <img src="/plantrabajo-logo.svg" alt="PlanTrabajo" className="w-36 h-auto object-contain" />
             </div>
             <div>
