@@ -8,7 +8,7 @@
     "dev:client": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "build:server": "tsx build-server.ts",
-    "build:exe": "vite build && npx tsx build-server.ts && npx pkg dist-server/index.mjs --targets node20-win-x64 --output dist-exe/plantrabajo-server.exe",
+    "build:exe": "vite build && npx tsx build-server.ts && npx pkg dist-server/index.mjs --targets node18-win-x64 --output dist-exe/plantrabajo-server.exe",
     "preview": "vite preview",
     "start": "tsx server/index.ts",
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
