@@ -8,8 +8,7 @@ export async function parseDocxPlan(file: File): Promise<PlanTrabajo> {
   const text = result.value || '';
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-  const currentMonthName = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
-  let mes = `${currentMonthName.charAt(0).toLocaleUpperCase('es-ES') + currentMonthName.slice(1)} ${new Date().getFullYear()}`;
+  let mes = 'Noviembre 2026';
   let especialista = '';
   const tareas: TareaItem[] = [];
 
