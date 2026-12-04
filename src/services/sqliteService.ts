@@ -230,9 +230,9 @@ class SQLiteService {
 
   // --- PLANS & TASKS ---
 
-  getSpecialistCurrentPlan(specialistName: string, month: string = 'Noviembre 2026'): PlanTrabajo {
+  getSpecialistCurrentPlan(specialistName: string, month: string = this.getCurrentMonthLabel()): PlanTrabajo {
     const cleanSpec = (specialistName || '').trim().toLowerCase();
-    const cleanMonth = (month || '').trim().toLowerCase();
+    const cleanMonth = (month || this.getCurrentMonthLabel()).trim().toLowerCase();
 
     // Check drafts first
     const draft = this.cache.drafts.find(
@@ -253,6 +253,24 @@ class SQLiteService {
     }
 
     return this.getDefaultPlan(specialistName, month);
+  }
+
+  getSpecialistPlanMonths(specialistName: string): string[] {
+    const cleanSpec = (specialistName || '').trim().toLowerCase();
+    if (!cleanSpec) return [];
+    const months = new Set<string>();
+    this.cache.drafts
+      .filter((draft) => draft.especialista.trim().toLowerCase() === cleanSpec)
+      .forEach((draft) => months.add(draft.mes));
+    this.cache.sentPlans
+      .filter((sent) => sent.sentBy.trim().toLowerCase() === cleanSpec)
+      .forEach((sent) => months.add(sent.plan.mes));
+    return [...months].filter(Boolean);
+  }
+
+  private getCurrentMonthLabel(): string {
+    const label = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date());
+    return label.charAt(0).toLocaleUpperCase('es-ES') + label.slice(1);
   }
 
   async saveDraftPlan(plan: PlanTrabajo): Promise<void> {
