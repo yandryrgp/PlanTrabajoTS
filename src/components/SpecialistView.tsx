@@ -18,6 +18,7 @@ interface SpecialistViewProps {
   plan: PlanTrabajo;
   hasUnsavedChanges: boolean;
   onUpdatePlan: (newPlan: PlanTrabajo) => void;
+  onSelectPlanMonth: (month: string) => void;
   projects: ProjectCatalogItem[];
   onUpdateProjects: (newProjects: ProjectCatalogItem[]) => void;
   sharedFolderPath: string;
@@ -29,6 +30,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   plan,
   hasUnsavedChanges,
   onUpdatePlan,
+  onSelectPlanMonth,
   projects,
   onUpdateProjects,
   sharedFolderPath,
@@ -52,6 +54,33 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const [isSendingPlan, setIsSendingPlan] = useState(false);
   const [isSavingChanges, setIsSavingChanges] = useState(false);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
+
+  const currentYear = new Date().getFullYear();
+  const currentYearMonths = Array.from({ length: 12 }, (_, index) => {
+    const label = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+      .format(new Date(currentYear, index, 1));
+    return label.charAt(0).toLocaleUpperCase('es-ES') + label.slice(1);
+  });
+  const monthSortValue = (value: string) => {
+    const normalized = value.trim().toLocaleLowerCase('es-ES');
+    const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    const monthIndex = monthNames.findIndex((name) => normalized.startsWith(name));
+    const year = Number(value.match(/\\d{4}/)?.[0] || currentYear);
+    return year * 12 + Math.max(0, monthIndex);
+  };
+  const planMonthOptions = Array.from(new Set([
+    ...currentYearMonths,
+    ...SharedStorage.getSpecialistPlanMonths(currentUser?.name || plan.especialista),
+    plan.mes,
+  ].filter(Boolean))).sort((a, b) => monthSortValue(b) - monthSortValue(a));
+
+  const handleSelectPlanMonth = (month: string) => {
+    if (!month || month === plan.mes) return;
+    if (hasUnsavedChanges && !window.confirm('Hay cambios sin guardar en este plan. Si cambias de mes, esos cambios se descartarán. ¿Deseas continuar?')) return;
+    setHistory([]);
+    setSendStatusMsg(null);
+    onSelectPlanMonth(month);
+  };
 
   // Directives and Assigned Tasks
   const [directives, setDirectives] = useState<BossDirective[]>([]);
@@ -638,13 +667,21 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Período / Mes del Plan
                 </label>
-                <input
-                  type="text"
+                <select
                   value={plan.mes}
-                  onChange={(e) => handleHeaderChange('mes', e.target.value)}
+                  onChange={(e) => handleSelectPlanMonth(e.target.value)}
                   className="w-full px-3.5 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/25 text-slate-900 dark:text-white transition-colors"
-                  placeholder="Ej. Noviembre 2026"
-                />
+                  aria-label="Seleccionar plan de trabajo por mes"
+                >
+                  {planMonthOptions.map((month) => (
+                    <option key={month} value={month}>
+                      {month}{month === currentYearMonths[new Date().getMonth()] ? ' · Mes actual' : ''}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  Selecciona un mes para abrir su plan o comenzar uno nuevo.
+                </p>
               </div>
             </div>
           </div>
