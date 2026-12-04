@@ -190,12 +190,6 @@ export default function App() {
     setHasUnsavedPlanChanges(true);
   };
 
-  const handleSelectPlanMonth = (month: string) => {
-    if (!currentUser || currentUser.role !== 'especialista') return;
-    setCurrentPlan(SharedStorage.getCurrentPlan(currentUser.name, month));
-    setHasUnsavedPlanChanges(false);
-  };
-
   const handleUpdateProjects = (newProjects: ProjectCatalogItem[]) => {
     setProjects(newProjects);
     void SharedStorage.saveProjects(newProjects).catch((error) => {
@@ -403,7 +397,6 @@ export default function App() {
             plan={currentPlan}
             hasUnsavedChanges={hasUnsavedPlanChanges}
             onUpdatePlan={handleUpdatePlan}
-            onSelectPlanMonth={handleSelectPlanMonth}
             projects={projects}
             onUpdateProjects={handleUpdateProjects}
             sharedFolderPath={sharedFolderPath}

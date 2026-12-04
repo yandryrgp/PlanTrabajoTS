@@ -32,12 +32,8 @@ export const SharedStorage = {
     // SQLite uses plantrabajo.db
   },
 
-  getCurrentPlan(specialistName: string = '', month?: string): PlanTrabajo {
+  getCurrentPlan(specialistName: string = '', month: string = 'Noviembre 2026'): PlanTrabajo {
     return sqliteService.getSpecialistCurrentPlan(specialistName, month);
-  },
-
-  getSpecialistPlanMonths(specialistName: string): string[] {
-    return sqliteService.getSpecialistPlanMonths(specialistName);
   },
 
   /**
