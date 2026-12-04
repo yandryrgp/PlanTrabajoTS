@@ -269,7 +269,8 @@ class SQLiteService {
   }
 
   private getCurrentMonthLabel(): string {
-    const label = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' }).format(new Date());
+    const month = new Intl.DateTimeFormat('es-ES', { month: 'long' }).format(new Date());
+    const label = `${month} ${new Date().getFullYear()}`;
     return label.charAt(0).toLocaleUpperCase('es-ES') + label.slice(1);
   }
 
