@@ -66,7 +66,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     const normalized = value.trim().toLocaleLowerCase('es-ES');
     const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     const monthIndex = monthNames.findIndex((name) => normalized.startsWith(name));
-    const year = Number(value.match(/\\d{4}/)?.[0] || currentYear);
+    const year = Number(value.match(/\d{4}/)?.[0] || currentYear);
     return year * 12 + Math.max(0, monthIndex);
   };
   const planMonthOptions = Array.from(new Set([
