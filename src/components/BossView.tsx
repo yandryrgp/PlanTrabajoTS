@@ -15,6 +15,7 @@ import { BossAnalyticsView } from './BossAnalyticsView';
 import { DashboardView } from './DashboardView';
 import { BossSecuritySettingsModal } from './BossSecuritySettingsModal';
 import { apiFetch } from '../services/apiClient';
+import { useFeedback } from './FeedbackProvider';
 
 interface BossViewProps {
   sharedFolderPath: string;
@@ -58,9 +59,9 @@ export const BossView: React.FC<BossViewProps> = ({
   const [newUserUsername, setNewUserUsername] = useState('')
   const [newUserRole, setNewUserRole] = useState<'jefe' | 'especialista'>('jefe');
   const [newUserPassword, setNewUserPassword] = useState('');
+  const { notify, confirm } = useFeedback();
   const [newUserError, setNewUserError] = useState('');
   const [isCreatingUser, setIsCreatingUser] = useState(false);
-  const [noticeMsg, setNoticeMsg] = useState<{ type: 'success' | 'warn'; text: string } | null>(null);
   const [registeredUsers, setRegisteredUsers] = useState<UserAccount[]>(() => sqliteService.getUsers());
   const [isRefreshing, setIsRefreshing] = useState(false);
 
@@ -171,30 +172,54 @@ export const BossView: React.FC<BossViewProps> = ({
     setReviewCommentText('');
     loadAllData();
     setIsSubmittingReview(false);
-    setNoticeMsg({
-      type: 'success',
-      text: `Estado del plan actualizado a "${status}" y notificado al especialista.`
+    notify({
+      variant: 'success',
+      title: 'Revisión enviada',
+      message: `Estado del plan actualizado a "${status}" y notificado al especialista.`,
     });
-    setTimeout(() => setNoticeMsg(null), 4000);
   };
 
   // Delete Handlers
-  const handleDeleteMonthRecords = (especialista: string, mes: string) => {
-    if (!window.confirm(`¿Está seguro de eliminar TODOS los envíos de "${especialista}" para el mes "${mes}"?`)) return;
+  const handleDeleteMonthRecords = async (especialista: string, mes: string) => {
+    const confirmed = await confirm({
+      variant: 'danger',
+      title: 'Eliminar envíos del mes',
+      message: `¿Está seguro de eliminar todos los envíos de "${especialista}" para el mes "${mes}"?`,
+      detail: 'Esta acción eliminará permanentemente las versiones enviadas de ese período.',
+      confirmLabel: 'Eliminar mes',
+      cancelLabel: 'Cancelar',
+    });
+    if (!confirmed) return;
+
     const count = SharedStorage.deleteSentPlansByMonth(especialista, mes);
     loadAllData();
     setSelectedPlanKey(null);
-    setNoticeMsg({ type: 'success', text: `Se eliminaron ${count} registros correspondientes a ${mes}.` });
-    setTimeout(() => setNoticeMsg(null), 4000);
+    notify({
+      variant: 'success',
+      title: 'Registros eliminados',
+      message: `Se eliminaron ${count} registros correspondientes a ${mes}.`,
+    });
   };
 
-  const handleDeleteAllPersonRecords = (especialista: string) => {
-    if (!window.confirm(`¿Está seguro de eliminar absolutamente TODOS los registros y versiones de "${especialista}"?`)) return;
+  const handleDeleteAllPersonRecords = async (especialista: string) => {
+    const confirmed = await confirm({
+      variant: 'danger',
+      title: 'Eliminar historial completo',
+      message: `¿Está seguro de eliminar todos los registros y versiones de "${especialista}"?`,
+      detail: 'Esta acción no se puede deshacer y borrará todos los planes enviados por este especialista.',
+      confirmLabel: 'Eliminar todo',
+      cancelLabel: 'Cancelar',
+    });
+    if (!confirmed) return;
+
     const count = SharedStorage.deleteAllSentPlansForPerson(especialista);
     loadAllData();
     setSelectedPlanKey(null);
-    setNoticeMsg({ type: 'success', text: `Se eliminaron todos los registros (${count}) de ${especialista}.` });
-    setTimeout(() => setNoticeMsg(null), 4000);
+    notify({
+      variant: 'success',
+      title: 'Historial eliminado',
+      message: `Se eliminaron todos los registros (${count}) de ${especialista}.`,
+    });
   };
 
   const handleCreateUser = async (event: React.FormEvent) => {
@@ -215,10 +240,14 @@ export const BossView: React.FC<BossViewProps> = ({
       await sqliteService.syncFromServer();
       setIsCreateUserOpen(false);
       setNewUserName(''); setNewUserUsername(''); setNewUserPassword('');
-      setNoticeMsg({ type: 'success', text: newUserRole === 'jefe'
-        ? 'Cuenta de Jefatura creada. Contraseña inicial: jefe. Deberá cambiarla al iniciar sesión.'
-        : 'Cuenta de Especialista creada correctamente.' });
-      setTimeout(() => setNoticeMsg(null), 6000);
+      notify({
+        variant: 'success',
+        title: 'Cuenta creada',
+        message: newUserRole === 'jefe'
+          ? 'Cuenta de Jefatura creada. Contraseña inicial: jefe. Deberá cambiarla al iniciar sesión.'
+          : 'Cuenta de Especialista creada correctamente.',
+        durationMs: 6000,
+      });
     } catch (error) {
       setNewUserError(error instanceof Error ? error.message : 'Error al crear la cuenta.');
     } finally {
@@ -230,25 +259,25 @@ export const BossView: React.FC<BossViewProps> = ({
     switch (st) {
       case 'Aprobado':
         return (
-          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/70 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="label-mono text-emerald-600 dark:text-emerald-400 inline-flex items-center gap-1 whitespace-nowrap">
             <Check className="w-3 h-3 shrink-0" /> Aprobado
           </span>
         );
       case 'Con Observaciones':
         return (
-          <span className="px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/70 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="label-mono text-amber-600 dark:text-amber-400 inline-flex items-center gap-1 whitespace-nowrap">
             <AlertTriangle className="w-3 h-3 shrink-0" /> Con Observaciones
           </span>
         );
       case 'Rechazado':
         return (
-          <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 dark:bg-rose-950/50 dark:text-rose-300 dark:border-rose-800/70 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="label-mono text-rose-600 dark:text-rose-400 inline-flex items-center gap-1 whitespace-nowrap">
             <XCircle className="w-3 h-3 shrink-0" /> Rechazado
           </span>
         );
       default:
         return (
-          <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800/70 text-[11px] font-semibold inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="label-mono text-blue-600 dark:text-blue-400 inline-flex items-center gap-1 whitespace-nowrap">
             <Clock className="w-3 h-3 shrink-0" /> Enviado
           </span>
         );
@@ -256,21 +285,21 @@ export const BossView: React.FC<BossViewProps> = ({
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-5 animate-fadeIn">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-8 py-6 space-y-6 animate-fadeIn">
 
       {/* TOP EXECUTIVE HEADER & TABS */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
         <div className="p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="flex items-center gap-2 flex-wrap text-xs">
-              <span className="font-bold uppercase tracking-wider text-teal-600 dark:text-teal-400">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="label-mono text-teal-600 dark:text-teal-400">
                 Módulo de Jefatura
               </span>
               {currentUser && (
                 <>
                   <span className="text-slate-300 dark:text-slate-700">·</span>
-                  <span className="text-slate-500 dark:text-slate-400">
-                    Supervisor: <strong className="font-semibold text-slate-800 dark:text-slate-200">{currentUser.name}</strong>
+                  <span className="label-mono">
+                    Supervisor: <strong className="text-slate-800 dark:text-slate-200">{currentUser.name}</strong>
                   </span>
                 </>
               )}
@@ -284,22 +313,22 @@ export const BossView: React.FC<BossViewProps> = ({
             <button
               onClick={loadAllData}
               disabled={isRefreshing}
-              className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-[#0f1115] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-teal-600' : 'text-slate-400'}`} />
+              <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-teal-500' : 'text-slate-400'}`} />
               Actualizar
             </button>
 
             <button
               onClick={() => { setNewUserError(''); setIsCreateUserOpen(true); }}
-              className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <User className="w-3.5 h-3.5" /> Crear usuario
             </button>
 
             <button
               onClick={() => setIsSecurityModalOpen(true)}
-              className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-slate-800/80 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 bg-slate-50 hover:bg-slate-100 dark:bg-[#0f1115] dark:hover:bg-white/[0.06] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-white/10 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Cambiar contraseña de acceso y seguridad"
             >
               <KeyRound className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -308,7 +337,7 @@ export const BossView: React.FC<BossViewProps> = ({
 
             <button
               onClick={onLockSession}
-              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               title="Bloquear sesión de Jefe"
             >
               <Lock className="w-3.5 h-3.5" />
@@ -318,12 +347,12 @@ export const BossView: React.FC<BossViewProps> = ({
         </div>
 
         {/* Underline Tab Navigation */}
-        <nav className="flex items-center gap-1 border-t border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-[#0E1420] px-4 sm:px-6 overflow-x-auto">
+        <nav className="flex items-center gap-1 border-t border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-[#13161b] px-4 sm:px-6 overflow-x-auto">
           <button
             onClick={() => setActiveTab('dashboard')}
             className={`px-3.5 py-3 text-xs font-semibold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'dashboard'
-                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
+                ? 'border-teal-500 text-teal-700 dark:text-teal-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -335,7 +364,7 @@ export const BossView: React.FC<BossViewProps> = ({
             onClick={() => setActiveTab('plans')}
             className={`px-3.5 py-3 text-xs font-semibold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'plans'
-                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
+                ? 'border-teal-500 text-teal-700 dark:text-teal-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -352,7 +381,7 @@ export const BossView: React.FC<BossViewProps> = ({
             onClick={() => setActiveTab('performance')}
             className={`px-3.5 py-3 text-xs font-semibold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'performance'
-                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
+                ? 'border-teal-500 text-teal-700 dark:text-teal-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -364,7 +393,7 @@ export const BossView: React.FC<BossViewProps> = ({
             onClick={() => setActiveTab('analytics')}
             className={`px-3.5 py-3 text-xs font-semibold transition-colors flex items-center gap-2 border-b-2 whitespace-nowrap shrink-0 cursor-pointer ${
               activeTab === 'analytics'
-                ? 'border-teal-600 text-teal-700 dark:text-teal-400'
+                ? 'border-teal-500 text-teal-700 dark:text-teal-400'
                 : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -373,19 +402,6 @@ export const BossView: React.FC<BossViewProps> = ({
           </button>
         </nav>
       </section>
-
-      {noticeMsg && (
-        <div
-          className={`px-4 py-3 rounded-xl text-xs font-semibold flex items-center gap-2.5 animate-fadeIn border border-l-4 ${
-            noticeMsg.type === 'success'
-              ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200 border-emerald-200 dark:border-emerald-900/70 border-l-emerald-600'
-              : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border-amber-200 dark:border-amber-900/70 border-l-amber-500'
-          }`}
-        >
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
-          <span>{noticeMsg.text}</span>
-        </div>
-      )}
 
       {/* TAB 1: VISTA PRINCIPAL */}
       {activeTab === 'dashboard' && (
@@ -406,7 +422,7 @@ export const BossView: React.FC<BossViewProps> = ({
         <div className="space-y-5">
 
           {/* Filters Toolbar */}
-          <section className="bg-white dark:bg-[#111827] rounded-2xl p-4 border border-slate-200 dark:border-slate-800 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <section className="bg-white dark:bg-[#1a1d23] rounded-lg p-4 border-[1.5px] border-slate-200 dark:border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div className="relative">
               <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
               <input
@@ -414,14 +430,14 @@ export const BossView: React.FC<BossViewProps> = ({
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar especialista, tarea..."
-                className="w-full pl-10 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25 text-slate-900 dark:text-white"
+                className="w-full pl-10 pr-3 py-2 text-xs bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-white"
               />
             </div>
 
             <select
               value={selectedSpecialistFilter}
               onChange={(e) => setSelectedSpecialistFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-white"
             >
               <option value="ALL">Todos los Especialistas ({specialistsList.length})</option>
               {specialistsList.map(esp => (
@@ -432,7 +448,7 @@ export const BossView: React.FC<BossViewProps> = ({
             <select
               value={selectedMonthFilter}
               onChange={(e) => setSelectedMonthFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-white"
             >
               <option value="ALL">Todos los Meses ({monthsList.length})</option>
               {monthsList.map(m => (
@@ -443,7 +459,7 @@ export const BossView: React.FC<BossViewProps> = ({
             <select
               value={selectedStatusFilter}
               onChange={(e) => setSelectedStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25 text-slate-900 dark:text-white"
+              className="w-full px-3 py-2 text-xs font-medium bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 text-slate-900 dark:text-white"
             >
               <option value="ALL">Todos los Estados</option>
               <option value="Enviado">Enviado (Pendiente)</option>
@@ -459,19 +475,19 @@ export const BossView: React.FC<BossViewProps> = ({
             {/* Left: Submissions List */}
             <div className="lg:col-span-4 space-y-2.5">
               <div className="flex items-center justify-between px-1">
-                <h3 className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                  Planes Remitidos <span className="font-mono tabular-nums">({filteredLatestPlans.length})</span>
+                <h3 className="label-mono">
+                  Planes Remitidos <span className="tabular-nums">({filteredLatestPlans.length})</span>
                 </h3>
                 <span className="text-[11px] text-slate-400">Solo planes enviados</span>
               </div>
 
               <div className="space-y-2.5 max-h-[680px] overflow-y-auto pr-0.5">
                 {filteredLatestPlans.length === 0 ? (
-                  <div className="bg-white dark:bg-[#111827] rounded-2xl p-8 text-center border border-slate-200 dark:border-slate-800 space-y-2">
-                    <p className="font-semibold text-xs text-slate-700 dark:text-slate-200">
+                  <div className="bg-white dark:bg-[#1a1d23] rounded-lg p-8 text-center border-[1.5px] border-slate-200 dark:border-white/10 space-y-2">
+                    <p className="font-display font-bold text-sm text-slate-700 dark:text-slate-200">
                       No hay planes remitidos disponibles
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                    <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                       Los borradores permanecen privados para cada especialista y solo se muestran aquí al presionar «Enviar al Jefe».
                     </p>
                   </div>
@@ -490,18 +506,18 @@ export const BossView: React.FC<BossViewProps> = ({
                           setSelectedPlanKey(key);
                           setSelectedVersionFileName(versions[0]?.fileName || sp.fileName);
                         }}
-                        className={`w-full text-left bg-white dark:bg-[#111827] rounded-2xl p-4 border transition-colors cursor-pointer ${
+                        className={`w-full text-left bg-white dark:bg-[#1a1d23] rounded-lg p-4 border-[1.5px] transition-colors cursor-pointer ${
                           isSelected
-                            ? 'border-teal-600 border-l-4 border-l-teal-600 bg-teal-50/30 dark:bg-teal-950/20'
-                            : 'border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'
+                            ? 'border-teal-500 bg-teal-50/40 dark:bg-teal-500/[0.08]'
+                            : 'border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2 mb-2.5">
                           <div className="flex items-center gap-2.5 min-w-0">
-                            <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+                            <div className={`w-8 h-8 rounded flex items-center justify-center font-mono font-bold text-xs shrink-0 ${
                               isSelected
                                 ? 'bg-teal-600 text-white'
-                                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300'
+                                : 'bg-slate-100 dark:bg-[#0f1115] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-300'
                             }`}>
                               {sp.sentBy.charAt(0).toUpperCase()}
                             </div>
@@ -515,7 +531,7 @@ export const BossView: React.FC<BossViewProps> = ({
                           {getStatusBadge(sp.status)}
                         </div>
 
-                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-2.5 border-t border-slate-100 dark:border-slate-800/80">
+                        <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-2.5 border-t border-slate-100 dark:border-white/10">
                           <span className="font-mono tabular-nums">
                             {versions.length} {versions.length === 1 ? 'versión' : 'versiones'} · {sp.plan.tareas.length} tareas
                           </span>
@@ -533,14 +549,14 @@ export const BossView: React.FC<BossViewProps> = ({
             {/* Right: Plan Detail */}
             <div className="lg:col-span-8">
               {activePlanToView ? (
-                <div className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+                <div className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
 
                   {/* Detail Top Header */}
-                  <div className="p-5 sm:p-6 bg-slate-50/70 dark:bg-[#0E1420] border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div className="p-5 sm:p-6 bg-slate-50/80 dark:bg-[#13161b] border-b border-slate-200 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
+                      <div className="flex items-center gap-2.5 flex-wrap">
                         {getStatusBadge(activePlanToView.status)}
-                        <span className="text-xs font-mono tabular-nums text-slate-400">
+                        <span className="label-mono tabular-nums">
                           Versión {activePlanToView.version}
                         </span>
                       </div>
@@ -554,14 +570,14 @@ export const BossView: React.FC<BossViewProps> = ({
 
                     <button
                       onClick={() => exportPlanToPdf(activePlanToView.plan)}
-                      className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/70 text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      className="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       <FileText className="w-3.5 h-3.5" /> Exportar PDF
                     </button>
                   </div>
 
                   {/* Version History Selector */}
-                  <div className="px-5 sm:px-6 py-3 bg-teal-50/40 dark:bg-teal-950/15 border-b border-slate-200/80 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="px-5 sm:px-6 py-3 bg-teal-50/40 dark:bg-teal-500/[0.05] border-b border-slate-200/80 dark:border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div className="flex items-center gap-2">
                       <History className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
                       <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">
@@ -572,7 +588,7 @@ export const BossView: React.FC<BossViewProps> = ({
                     <select
                       value={activePlanToView.fileName}
                       onChange={(e) => setSelectedVersionFileName(e.target.value)}
-                      className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-600"
+                      className="px-3 py-1.5 text-xs font-semibold bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-800 dark:text-slate-100 focus:outline-none focus:border-teal-500"
                     >
                       {currentGroupVersions.map((v, i) => (
                         <option key={v.fileName} value={v.fileName}>
@@ -583,7 +599,7 @@ export const BossView: React.FC<BossViewProps> = ({
                   </div>
 
                   {/* Review & Feedback Box */}
-                  <div className="px-5 sm:px-6 py-4 bg-slate-50/40 dark:bg-slate-900/30 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="px-5 sm:px-6 py-4 bg-slate-50/40 dark:bg-[#0f1115]/40 border-b border-slate-200 dark:border-white/10 space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
                         <MessageSquare className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
@@ -600,27 +616,27 @@ export const BossView: React.FC<BossViewProps> = ({
                         placeholder="Escriba comentarios u observaciones para el especialista..."
                         value={reviewCommentText}
                         onChange={(e) => setReviewCommentText(e.target.value)}
-                        className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+                        className="flex-1 px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                       />
                       <div className="flex gap-1.5 shrink-0">
                         <button
                           onClick={() => handleReviewAction('Aprobado')}
                           disabled={isSubmittingReview}
-                          className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                          className="px-3 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                         >
                           <Check className="w-3.5 h-3.5" /> Aprobar
                         </button>
                         <button
                           onClick={() => handleReviewAction('Con Observaciones')}
                           disabled={isSubmittingReview}
-                          className="px-3 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                          className="px-3 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                         >
                           <AlertTriangle className="w-3.5 h-3.5" /> Observar
                         </button>
                         <button
                           onClick={() => handleReviewAction('Rechazado')}
                           disabled={isSubmittingReview}
-                          className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
+                          className="px-3 py-2 bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold rounded flex items-center gap-1 transition-colors whitespace-nowrap cursor-pointer"
                         >
                           <XCircle className="w-3.5 h-3.5" /> Rechazar
                         </button>
@@ -629,10 +645,10 @@ export const BossView: React.FC<BossViewProps> = ({
 
                     {activePlanToView.comments && activePlanToView.comments.length > 0 && (
                       <div className="pt-2 space-y-1.5">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 block">
+                        <span className="label-mono block">
                           Historial de comentarios
                         </span>
-                        <div className="border border-slate-200 dark:border-slate-800 rounded-xl divide-y divide-slate-200/80 dark:divide-slate-800 bg-white dark:bg-slate-900/60">
+                        <div className="border border-slate-200 dark:border-white/10 rounded divide-y divide-slate-200/80 dark:divide-white/10 bg-white dark:bg-[#1a1d23]">
                           {activePlanToView.comments.map(c => (
                             <div key={c.id} className="px-3.5 py-2.5 text-xs space-y-0.5">
                               <div className="flex items-center justify-between text-[11px] text-slate-400">
@@ -653,27 +669,27 @@ export const BossView: React.FC<BossViewProps> = ({
                   <div className="overflow-x-auto">
                     <table className="w-full text-left border-collapse text-xs">
                       <thead>
-                        <tr className="bg-slate-50 dark:bg-[#0E1420] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                          <th className="py-2.5 px-4 w-12 text-center">No</th>
-                          <th className="py-2.5 px-4">Proyecto</th>
-                          <th className="py-2.5 px-4">Descripción de la Tarea</th>
-                          <th className="py-2.5 px-4 w-20 text-right">Días</th>
-                          <th className="py-2.5 px-4 w-28">Dependencia</th>
+                        <tr className="bg-slate-50 dark:bg-[#13161b] border-b-[1.5px] border-slate-200 dark:border-white/10">
+                          <th className="py-3 px-4 w-12 text-center label-mono">No</th>
+                          <th className="py-3 px-4 label-mono">Proyecto</th>
+                          <th className="py-3 px-4 label-mono">Descripción de la Tarea</th>
+                          <th className="py-3 px-4 w-20 text-right label-mono">Días</th>
+                          <th className="py-3 px-4 w-28 label-mono">Dependencia</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+                      <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
                         {activePlanToView.plan.tareas.map(task => (
-                          <tr key={task.id} className="hover:bg-teal-50/30 dark:hover:bg-teal-950/15 transition-colors">
-                            <td className="py-2.5 px-4 text-center font-mono tabular-nums font-semibold text-slate-400">{task.no}</td>
-                            <td className="py-2.5 px-4 font-semibold text-blue-700 dark:text-blue-400">
+                          <tr key={task.id} className="hover:bg-teal-50/30 dark:hover:bg-white/[0.03] transition-colors">
+                            <td className="py-3 px-4 text-center font-mono tabular-nums font-semibold text-slate-400">{task.no}</td>
+                            <td className="py-3 px-4 font-semibold text-blue-700 dark:text-blue-400">
                               <span className="inline-flex items-center gap-1.5">
                                 <span className="w-1.5 h-1.5 rounded-full bg-blue-500 shrink-0" />
                                 <span>{task.proyecto}</span>
                               </span>
                             </td>
-                            <td className="py-2.5 px-4 text-slate-700 dark:text-slate-300">{task.tarea}</td>
-                            <td className="py-2.5 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">{task.dia}</td>
-                            <td className="py-2.5 px-4 text-slate-500 dark:text-slate-400">{task.dependencia || '-'}</td>
+                            <td className="py-3 px-4 text-slate-700 dark:text-slate-300">{task.tarea}</td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">{task.dia}</td>
+                            <td className="py-3 px-4 text-slate-500 dark:text-slate-400">{task.dependencia || '-'}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -681,18 +697,18 @@ export const BossView: React.FC<BossViewProps> = ({
                   </div>
 
                   {/* Cleanup Footer */}
-                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50/80 dark:bg-[#0E1420] border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
-                    <span className="text-slate-500 dark:text-slate-400 font-medium">Mantenimiento de registros:</span>
+                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50/90 dark:bg-[#13161b] border-t border-slate-200 dark:border-white/10 flex flex-wrap items-center justify-between gap-3 text-xs">
+                    <span className="label-mono">Mantenimiento de registros:</span>
                     <div className="flex flex-wrap gap-2">
                       <button
                         onClick={() => handleDeleteMonthRecords(activePlanToView.sentBy, activePlanToView.plan.mes)}
-                        className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/40 dark:hover:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900/60 rounded-lg font-medium transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-amber-50 hover:bg-amber-100 dark:bg-amber-500/10 dark:hover:bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 rounded font-medium transition-colors cursor-pointer"
                       >
                         Eliminar mes ({activePlanToView.plan.mes})
                       </button>
                       <button
                         onClick={() => handleDeleteAllPersonRecords(activePlanToView.sentBy)}
-                        className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-900/60 rounded-lg font-medium transition-colors cursor-pointer"
+                        className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-500/10 dark:hover:bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-500/30 rounded font-medium transition-colors cursor-pointer"
                       >
                         Eliminar historial de {activePlanToView.sentBy}
                       </button>
@@ -701,8 +717,8 @@ export const BossView: React.FC<BossViewProps> = ({
 
                 </div>
               ) : (
-                <div className="bg-white dark:bg-[#111827] rounded-2xl p-16 text-center border border-slate-200 dark:border-slate-800 text-slate-400">
-                  <p className="font-semibold text-sm text-slate-600 dark:text-slate-300">
+                <div className="bg-white dark:bg-[#1a1d23] rounded-lg p-16 text-center border-[1.5px] border-slate-200 dark:border-white/10 text-slate-400">
+                  <p className="font-display font-bold text-sm text-slate-600 dark:text-slate-300">
                     Seleccione un plan de la lista para inspeccionarlo
                   </p>
                   <p className="text-xs mt-1">
@@ -730,14 +746,14 @@ export const BossView: React.FC<BossViewProps> = ({
       {/* CREATE USER MODAL */}
       {isCreateUserOpen && (
         <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/65 backdrop-blur-xs p-4 animate-fadeIn">
-          <form onSubmit={handleCreateUser} className="w-full max-w-md rounded-2xl bg-white dark:bg-[#111827] border border-slate-200 dark:border-slate-800 shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 bg-slate-50/80 dark:bg-[#0E1420] border-b border-slate-200 dark:border-slate-800 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+          <form onSubmit={handleCreateUser} className="w-full max-w-md rounded-lg bg-white dark:bg-[#1a1d23] border-[1.5px] border-slate-200 dark:border-white/10 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 bg-slate-50/90 dark:bg-[#13161b] border-b border-slate-200 dark:border-white/10 flex items-center gap-3">
+              <div className="w-8 h-8 rounded bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 text-teal-600 dark:text-teal-400 flex items-center justify-center">
                 <User className="w-4 h-4" />
               </div>
               <div>
                 <h3 className="font-display text-base font-bold text-slate-900 dark:text-white">Crear cuenta</h3>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="label-mono mt-0.5">
                   Las cuentas de Jefatura requieren cambio de clave inicial
                 </p>
               </div>
@@ -745,7 +761,7 @@ export const BossView: React.FC<BossViewProps> = ({
 
             <div className="p-6 space-y-3.5">
               {newUserError && (
-                <p className="text-xs rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 border-l-4 border-l-rose-600 text-rose-700 dark:text-rose-300 p-3">
+                <p className="text-xs rounded bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 p-3">
                   {newUserError}
                 </p>
               )}
@@ -755,7 +771,7 @@ export const BossView: React.FC<BossViewProps> = ({
                 value={newUserName}
                 onChange={e => setNewUserName(e.target.value)}
                 placeholder="Nombre completo"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+                className="w-full rounded border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-[#0f1115] px-3.5 py-2 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
               />
               <input
                 required
@@ -765,19 +781,19 @@ export const BossView: React.FC<BossViewProps> = ({
                 value={newUserUsername}
                 onChange={e => setNewUserUsername(e.target.value)}
                 placeholder="Nombre de usuario"
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+                className="w-full rounded border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-[#0f1115] px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
               />
               <select
                 value={newUserRole}
                 onChange={e => setNewUserRole(e.target.value as 'jefe' | 'especialista')}
-                className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+                className="w-full rounded border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-[#0f1115] px-3.5 py-2 text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
               >
                 <option value="jefe">Jefe / Supervisor</option>
                 <option value="especialista">Especialista</option>
               </select>
 
               {newUserRole === 'jefe' ? (
-                <p className="rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900/70 border-l-4 border-l-amber-500 p-3 text-xs text-amber-800 dark:text-amber-300">
+                <p className="rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 p-3 text-xs text-amber-800 dark:text-amber-300">
                   Contraseña inicial: <strong className="font-mono">jefe</strong>. Se exigirá cambiarla en el primer acceso.
                 </p>
               ) : (
@@ -788,22 +804,22 @@ export const BossView: React.FC<BossViewProps> = ({
                   value={newUserPassword}
                   onChange={e => setNewUserPassword(e.target.value)}
                   placeholder="Contraseña inicial (mínimo 8 caracteres)"
-                  className="w-full rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+                  className="w-full rounded border border-slate-300 dark:border-white/10 bg-slate-50 dark:bg-[#0f1115] px-3.5 py-2 text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
                 />
               )}
 
-              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-200 dark:border-white/10">
                 <button
                   type="button"
                   onClick={() => setIsCreateUserOpen(false)}
-                  className="rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold cursor-pointer"
+                  className="rounded bg-slate-100 dark:bg-[#0f1115] hover:bg-slate-200 dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 px-4 py-2 text-xs font-semibold cursor-pointer"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isCreatingUser}
-                  className="rounded-xl bg-teal-600 hover:bg-teal-700 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
+                  className="rounded bg-teal-600 hover:bg-teal-500 px-4 py-2 text-xs font-semibold text-white disabled:opacity-60 cursor-pointer"
                 >
                   {isCreatingUser ? 'Creando...' : 'Crear cuenta'}
                 </button>

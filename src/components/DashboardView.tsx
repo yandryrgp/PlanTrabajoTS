@@ -98,7 +98,7 @@ const ChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, un
   const rowMeta = payload[0]?.payload;
 
   return (
-    <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#0E1420]/95 px-3.5 py-2.5 shadow-lg text-xs max-w-xs">
+    <div className="rounded-lg border-[1.5px] border-slate-200 dark:border-white/15 bg-white/95 dark:bg-[#13161b]/95 px-3.5 py-2.5 shadow-lg text-xs max-w-xs">
       <p className="font-display font-bold text-slate-900 dark:text-white mb-1.5">{label}</p>
       <div className="space-y-1">
         {payload.map((entry, idx) => (
@@ -118,9 +118,9 @@ const ChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, un
         ))}
       </div>
       {rowMeta && Array.isArray(rowMeta.projectNames) && rowMeta.projectNames.length > 0 && (
-        <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            Proyectos asignados ({rowMeta.projectNames.length}):
+        <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-white/10 space-y-1">
+          <span className="label-mono text-slate-500 dark:text-slate-400 block">
+            Proyectos asignados ({rowMeta.projectNames.length})
           </span>
           <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">
             {rowMeta.projectNames.slice(0, 5).join(' · ')}
@@ -129,9 +129,9 @@ const ChartTooltip: React.FC<CustomTooltipProps> = ({ active, payload, label, un
         </div>
       )}
       {rowMeta && Array.isArray(rowMeta.specialistNames) && rowMeta.specialistNames.length > 0 && (
-        <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1">
-          <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 block">
-            Especialistas participantes ({rowMeta.specialistNames.length}):
+        <div className="mt-2 pt-2 border-t border-slate-200/80 dark:border-white/10 space-y-1">
+          <span className="label-mono text-slate-500 dark:text-slate-400 block">
+            Especialistas participantes ({rowMeta.specialistNames.length})
           </span>
           <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-snug">
             {rowMeta.specialistNames.slice(0, 6).join(' · ')}
@@ -451,9 +451,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
   return (
     <div className="space-y-5 animate-fadeIn">
       {/* Header & Interactive Filters */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl p-5 border border-slate-200 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg p-5 border-[1.5px] border-slate-200 dark:border-white/10 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200/80 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded bg-teal-50 dark:bg-teal-950/50 border border-teal-200/80 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
             <TrendingUp className="w-5 h-5" />
           </div>
           <div>
@@ -473,7 +473,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
               aria-label="Filtrar por mes"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+              className="px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/15 rounded text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
             >
               <option value="ALL">Todos los meses ({availableMonths.length})</option>
               {availableMonths.map((m) => (
@@ -490,7 +490,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
               aria-label="Filtrar por especialista"
               value={selectedSpecialist}
               onChange={(e) => setSelectedSpecialist(e.target.value)}
-              className="px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
+              className="px-3 py-2 text-xs font-semibold bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/15 rounded text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/25"
             >
               <option value="ALL">Todos los especialistas ({availableSpecialists.length})</option>
               {availableSpecialists.map((esp) => (
@@ -505,7 +505,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
             <button
               type="button"
               onClick={resetFilters}
-              className="px-3 py-2 text-xs font-semibold rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-2 text-xs font-semibold rounded bg-slate-100 hover:bg-slate-200 dark:bg-white/10 dark:hover:bg-white/15 text-slate-700 dark:text-slate-200 flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Restablecer
@@ -515,17 +515,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
       </section>
 
       {/* 4-Column KPI Strip */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/80 dark:divide-white/10">
           <div className="p-5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200/70 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded bg-teal-50 dark:bg-teal-950/50 border border-teal-200/70 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
               <FolderKanban className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              <span className="label-mono block">
                 Proyectos Activos
               </span>
-              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white">
+              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
                 {summaryStats.distinctProjectsCount}
               </h4>
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
@@ -535,14 +535,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
           </div>
 
           <div className="p-5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded bg-blue-50 dark:bg-blue-950/50 border border-blue-200/70 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <Users className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              <span className="label-mono block">
                 Especialistas Evaluados
               </span>
-              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white">
+              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
                 {summaryStats.specialistCount}
               </h4>
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
@@ -552,14 +552,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
           </div>
 
           <div className="p-5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Briefcase className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              <span className="label-mono block">
                 Carga Consolidada
               </span>
-              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white">
+              <h4 className="font-mono tabular-nums text-2xl font-bold text-slate-900 dark:text-white mt-0.5">
                 {formatDurationTotal(summaryStats.totalDays)}
               </h4>
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
@@ -569,14 +569,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
           </div>
 
           <div className="p-5 flex items-center gap-4">
-            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+            <div className="w-10 h-10 rounded bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200/70 dark:border-emerald-800/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
               <CheckCircle2 className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block">
+              <span className="label-mono block">
                 Tasa de Aprobación
               </span>
-              <h4 className="font-mono tabular-nums text-2xl font-bold text-emerald-600 dark:text-emerald-400">
+              <h4 className="font-mono tabular-nums text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
                 {summaryStats.approvalRate}%
               </h4>
               <span className="text-[11px] font-mono tabular-nums text-slate-400">
@@ -588,8 +588,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
       </section>
 
       {filteredPlans.length === 0 ? (
-        <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 p-12 text-center space-y-3">
-          <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 mx-auto flex items-center justify-center text-slate-400">
+        <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 p-12 text-center space-y-3">
+          <div className="w-12 h-12 rounded bg-slate-100 dark:bg-white/5 border border-slate-200 dark:border-white/10 mx-auto flex items-center justify-center text-slate-400">
             <BarChart3 className="w-6 h-6" />
           </div>
           <h4 className="font-display text-sm font-bold text-slate-800 dark:text-slate-200">
@@ -604,7 +604,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
             <button
               type="button"
               onClick={resetFilters}
-              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="px-4 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded inline-flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               Ver todos los registros
@@ -616,8 +616,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
           {/* Charts Grid */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             {/* Chart 1: Number of Projects per Specialist */}
-            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+            <section className="xl:col-span-6 bg-white dark:bg-[#1a1d23] rounded-lg p-6 border-[1.5px] border-slate-200 dark:border-white/10 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <FolderKanban className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
@@ -627,7 +627,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                     Proyectos distintos atendidos por cada especialista en el período
                   </p>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-slate-500 dark:text-slate-400 shrink-0">
+                <span className="label-mono shrink-0">
                   {specialistChartData.length} especialistas
                 </span>
               </div>
@@ -682,8 +682,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
             </section>
 
             {/* Chart 2: Monthly Performance of Specialists */}
-            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+            <section className="xl:col-span-6 bg-white dark:bg-[#1a1d23] rounded-lg p-6 border-[1.5px] border-slate-200 dark:border-white/10 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
@@ -695,15 +695,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                 </div>
 
                 {/* Interactive Segmented Metric Selector */}
-                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-xl shrink-0 self-start">
+                <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-[#0f1115] border border-slate-200 dark:border-white/10 rounded shrink-0 self-start">
                   {(['proyectos', 'dias', 'tareas'] as MonthlyMetric[]).map((m) => (
                     <button
                       key={m}
                       type="button"
                       onClick={() => setMonthlyMetric(m)}
-                      className={`px-2.5 py-1 text-[11px] font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                         monthlyMetric === m
-                          ? 'bg-white dark:bg-[#111827] text-slate-900 dark:text-white shadow-xs'
+                          ? 'bg-white dark:bg-[#1a1d23] text-slate-900 dark:text-white shadow-xs'
                           : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
@@ -796,8 +796,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
           {/* Row 2: Monthly Projects with Highest Specialist Participation + Tasks/Days */}
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
             {/* Chart 3 (New): Monthly Projects with Highest Specialist Participation */}
-            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+            <section className="xl:col-span-6 bg-white dark:bg-[#1a1d23] rounded-lg p-6 border-[1.5px] border-slate-200 dark:border-white/10 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Users className="w-4 h-4 text-teal-600 dark:text-teal-400 shrink-0" />
@@ -813,7 +813,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                     aria-label="Mes de participación por proyecto"
                     value={effectiveProjectMonth}
                     onChange={(e) => setProjectMonthOverride(e.target.value)}
-                    className="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 shrink-0 self-start"
+                    className="px-2.5 py-1.5 text-[11px] font-semibold bg-slate-50 dark:bg-[#0f1115] border border-slate-300 dark:border-white/15 rounded text-slate-900 dark:text-white focus:outline-none focus:border-teal-600 shrink-0 self-start"
                   >
                     {availableMonths.map((m) => (
                       <option key={m} value={m}>
@@ -884,8 +884,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
             </section>
 
             {/* Chart 4: Tasks vs Planned Days per Specialist */}
-            <section className="xl:col-span-6 bg-white dark:bg-[#111827] rounded-2xl p-6 border border-slate-200 dark:border-slate-800 space-y-4">
-              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800 pb-3.5">
+            <section className="xl:col-span-6 bg-white dark:bg-[#1a1d23] rounded-lg p-6 border-[1.5px] border-slate-200 dark:border-white/10 space-y-4">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 pb-3.5">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
                     <Layers className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
@@ -948,8 +948,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
 
           {/* Detail Table: Specialist Project Coverage */}
           <div>
-            <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
-              <div className="px-6 py-4 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between">
+            <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden flex flex-col">
+              <div className="px-6 py-4 border-b border-slate-200/80 dark:border-white/10 flex items-center justify-between">
                 <div>
                   <h4 className="font-display text-sm font-bold text-slate-900 dark:text-white">
                     Detalle de Cobertura por Especialista
@@ -958,7 +958,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
                     Desglose exacto de proyectos, tareas, días y porcentaje de aprobación
                   </p>
                 </div>
-                <span className="text-xs font-mono tabular-nums text-slate-400">
+                <span className="label-mono shrink-0">
                   {specialistChartData.length} registros
                 </span>
               </div>
@@ -966,16 +966,16 @@ export const DashboardView: React.FC<DashboardViewProps> = ({ plans }) => {
               <div className="overflow-x-auto flex-1">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 dark:bg-[#0E1420] text-slate-500 dark:text-slate-400 font-semibold border-b border-slate-200 dark:border-slate-800">
-                      <th className="py-2.5 px-4">Especialista</th>
-                      <th className="py-2.5 px-4 text-right">Proyectos</th>
-                      <th className="py-2.5 px-4 text-right">Tareas</th>
-                      <th className="py-2.5 px-4 text-right">Días</th>
-                      <th className="py-2.5 px-4 text-right">Aprobación</th>
-                      <th className="py-2.5 px-4">Proyectos Cubiertos</th>
+                    <tr className="bg-slate-50 dark:bg-[#13161b] border-b-[1.5px] border-slate-200 dark:border-white/10">
+                      <th className="py-2.5 px-4 label-mono">Especialista</th>
+                      <th className="py-2.5 px-4 text-right label-mono">Proyectos</th>
+                      <th className="py-2.5 px-4 text-right label-mono">Tareas</th>
+                      <th className="py-2.5 px-4 text-right label-mono">Días</th>
+                      <th className="py-2.5 px-4 text-right label-mono">Aprobación</th>
+                      <th className="py-2.5 px-4 label-mono">Proyectos Cubiertos</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+                  <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
                     {specialistChartData.map((row) => (
                       <tr
                         key={row.especialista}

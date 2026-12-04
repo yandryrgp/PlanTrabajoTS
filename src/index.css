@@ -3,8 +3,8 @@
 
 @theme {
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-display: "Plus Jakarta Sans", "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Syne", "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Space Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
@@ -12,6 +12,16 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #f4f6f9;
+    color: #0f172a;
+  }
+
+  html.dark body {
+    background-color: #0f1115;
+    color: #e2e8f0;
   }
 
   h1, h2, h3, h4, .font-display {
@@ -22,6 +32,22 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+.label-mono {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+}
+
+.dot-grid {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+html.dark .dot-grid {
+  background-image: radial-gradient(rgba(226, 232, 240, 0.09) 1px, transparent 1px);
 }
 
 @keyframes fadeIn {
@@ -59,10 +85,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.28);
-  border-radius: 9999px;
+  background: rgba(148, 163, 184, 0.25);
+  border-radius: 4px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(100, 116, 139, 0.45);
+  background: rgba(148, 163, 184, 0.45);
 }

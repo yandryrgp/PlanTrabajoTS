@@ -482,17 +482,17 @@ export const BrowserNotificationControls: React.FC<Props> = ({
   const showCaDownload = Boolean(pushConfig?.caAvailable && (!isSecure || certHintNeeded));
 
   const accentPrimaryBtn = isBoss
-    ? 'bg-teal-600 hover:bg-teal-700 text-white'
-    : 'bg-blue-600 hover:bg-blue-700 text-white';
+    ? 'bg-emerald-600 hover:bg-emerald-500 text-white'
+    : 'bg-blue-600 hover:bg-blue-500 text-white';
 
   const step1Done = isSecure;
   const step2Done = isSecure && permission === 'granted';
   const step3Done = isSubscribed;
 
   return (
-    <div className="border-b border-slate-200/80 dark:border-slate-800/80 bg-white/80 dark:bg-[#0D131F]/90 backdrop-blur-xs">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
-        <div className="flex items-center gap-2 text-[11px] font-medium text-slate-600 dark:text-slate-300 mr-auto min-w-0">
+    <div className="border-b border-slate-200 dark:border-white/10 bg-blue-500/[0.05] dark:bg-blue-500/[0.06]">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 text-slate-600 dark:text-slate-300 mr-auto min-w-0">
           <span
             className={`w-2 h-2 rounded-full shrink-0 ${
               isSubscribed
@@ -502,15 +502,14 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                 : 'bg-slate-400'
             }`}
           />
-          <Smartphone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
-            Avisos Windows / Android
+          <Smartphone className="w-3.5 h-3.5 text-slate-400 shrink-0 hidden sm:block" />
+          <span className="label-mono text-slate-700 dark:text-slate-200 whitespace-nowrap">
+            Avisos Windows / Android:
           </span>
-          <span className="text-slate-300 dark:text-slate-700">·</span>
           <span
-            className={`truncate ${
+            className={`label-mono truncate ${
               isSubscribed
-                ? 'text-emerald-700 dark:text-emerald-400 font-semibold'
+                ? 'text-emerald-600 dark:text-emerald-400 font-bold'
                 : 'text-slate-500 dark:text-slate-400'
             }`}
             title={pushStatus}
@@ -522,20 +521,20 @@ export const BrowserNotificationControls: React.FC<Props> = ({
         {showHttpsSwitch && (
           <button
             onClick={openHttpsVersion}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-teal-600 hover:bg-teal-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors whitespace-nowrap cursor-pointer"
             title={`Cambiar a https://${window.location.hostname}:${pushConfig?.httpsPort} para habilitar Push`}
           >
-            <Lock className="w-3.5 h-3.5" /> Abrir por HTTPS (:{pushConfig?.httpsPort})
+            <Lock className="w-3 h-3" /> Abrir por HTTPS (:{pushConfig?.httpsPort})
           </button>
         )}
 
         {showCaDownload && (
           <button
             onClick={downloadCaCertificate}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border border-teal-200 dark:border-teal-800 bg-teal-50 dark:bg-teal-950/50 text-teal-700 dark:text-teal-300 hover:bg-teal-100 dark:hover:bg-teal-900/60 transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold border border-emerald-300 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/20 transition-colors whitespace-nowrap cursor-pointer"
             title="Descargar certificado raíz local para instalarlo como entidad de confianza en Windows o Android"
           >
-            <ShieldCheck className="w-3.5 h-3.5" /> Certificado CA
+            <ShieldCheck className="w-3 h-3" /> Certificado CA
           </button>
         )}
 
@@ -543,73 +542,73 @@ export const BrowserNotificationControls: React.FC<Props> = ({
           <button
             onClick={subscribeToPush}
             disabled={isBusy || !isSecure || !supportsPush || (pushConfig !== null && !pushConfig.enabled)}
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500 disabled:cursor-not-allowed ${accentPrimaryBtn}`}
+            className={`inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap cursor-pointer disabled:bg-slate-200 disabled:text-slate-500 dark:disabled:bg-white/10 dark:disabled:text-slate-500 disabled:cursor-not-allowed ${accentPrimaryBtn}`}
             title={
               isBoss
                 ? 'Activar notificaciones nativas en Windows/Android cuando se envíen planes'
                 : 'Activar notificaciones nativas en Windows/Android sobre cambios de estado en tus planes'
             }
           >
-            {isBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
+            {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <BellRing className="w-3 h-3" />}
             Suscribirse a Push
           </button>
         ) : (
           <div className="inline-flex items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/70 whitespace-nowrap">
-              <CheckCircle2 className="w-3.5 h-3.5" /> Push activo
+            <span className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 whitespace-nowrap">
+              <CheckCircle2 className="w-3 h-3" /> Push activo
             </span>
             <button
               onClick={sendTestOsNotification}
               disabled={isTestingOs}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold border border-slate-300 dark:border-white/10 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer disabled:opacity-50"
               title="Enviar una notificación real del sistema operativo a tu Windows o Android"
             >
-              {isTestingOs ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />}
+              {isTestingOs ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3 text-emerald-500" />}
               Probar en sistema
             </button>
             <button
               onClick={unsubscribeFromPush}
               disabled={isBusy}
-              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors whitespace-nowrap cursor-pointer"
+              className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold border border-slate-300 dark:border-white/10 bg-white dark:bg-white/[0.06] text-slate-600 dark:text-slate-300 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-300 dark:hover:bg-rose-500/15 dark:hover:text-rose-400 transition-colors whitespace-nowrap cursor-pointer"
               title="Desactivar suscripción Push en este dispositivo"
             >
-              <BellOff className="w-3.5 h-3.5" /> Desactivar
+              <BellOff className="w-3 h-3" /> Desactivar
             </button>
           </div>
         )}
 
         <button
           onClick={() => setShowGuide(prev => !prev)}
-          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium border transition-colors whitespace-nowrap cursor-pointer ${
+          className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-semibold border transition-colors whitespace-nowrap cursor-pointer ${
             showGuide
-              ? 'border-slate-300 dark:border-slate-600 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white'
-              : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              ? 'border-slate-400 dark:border-white/25 bg-slate-200/80 dark:bg-white/15 text-slate-900 dark:text-white'
+              : 'border-slate-300 dark:border-white/10 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10'
           }`}
           title="Ver guía paso a paso para recibir avisos del sistema en Windows y Android"
         >
-          {showGuide ? <ChevronUp className="w-3.5 h-3.5" /> : <HelpCircle className="w-3.5 h-3.5 text-slate-400" />}
+          {showGuide ? <ChevronUp className="w-3 h-3" /> : <HelpCircle className="w-3 h-3 text-slate-400" />}
           Guía Push
         </button>
 
         <button
           onClick={toggleSound}
-          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors whitespace-nowrap cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold border border-slate-300 dark:border-white/10 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-white/10 transition-colors whitespace-nowrap cursor-pointer"
         >
-          {soundEnabled ? <Volume2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> : <VolumeX className="w-3.5 h-3.5 text-slate-400" />}
+          {soundEnabled ? <Volume2 className="w-3 h-3 text-blue-500" /> : <VolumeX className="w-3 h-3 text-slate-400" />}
           Sonido {soundEnabled ? 'on' : 'off'}
         </button>
 
         {!installed && installAvailable && (
           <button
             onClick={installApp}
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white transition-colors whitespace-nowrap cursor-pointer"
+            className="inline-flex items-center gap-1.5 rounded px-2.5 py-1 text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors whitespace-nowrap cursor-pointer"
           >
-            <Download className="w-3.5 h-3.5" /> Instalar app
+            <Download className="w-3 h-3" /> Instalar app
           </button>
         )}
 
         {installed && (
-          <span className="text-[11px] font-medium text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
+          <span className="label-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">
             App instalada
           </span>
         )}
@@ -617,12 +616,12 @@ export const BrowserNotificationControls: React.FC<Props> = ({
 
       {/* Interactive Visual Push Subscription Guide */}
       {showGuide && (
-        <div className="border-t border-slate-200/80 dark:border-slate-800 bg-slate-50/80 dark:bg-[#0B101B]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
+        <div className="border-t border-slate-200 dark:border-white/10 bg-white/95 dark:bg-[#1a1d23]">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h3 className="text-xs font-display font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                  <BellRing className={`w-4 h-4 ${isBoss ? 'text-teal-600 dark:text-teal-400' : 'text-blue-600 dark:text-blue-400'}`} />
+                  <BellRing className={`w-4 h-4 ${isBoss ? 'text-emerald-500' : 'text-blue-500'}`} />
                   Notificaciones nativas en Windows y Android ({isBoss ? 'Perfil Jefatura' : 'Perfil Especialista'})
                 </h3>
                 <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -636,7 +635,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                   <button
                     onClick={sendTestOsNotification}
                     disabled={isTestingOs}
-                    className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50"
+                    className="inline-flex items-center gap-1.5 rounded px-2.5 py-1.5 text-[11px] font-semibold border border-slate-300 dark:border-white/10 bg-white dark:bg-white/[0.06] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {isTestingOs ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
                     Probar aviso en Windows / Android
@@ -647,19 +646,19 @@ export const BrowserNotificationControls: React.FC<Props> = ({
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Step 1: HTTPS */}
-              <div className={`rounded-xl p-3 border ${
+              <div className={`rounded-lg p-3.5 border-[1.5px] ${
                 step1Done
-                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60'
-                  : 'bg-amber-50/60 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/60'
+                  ? 'bg-emerald-50/50 dark:bg-emerald-500/[0.06] border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-amber-50/60 dark:bg-amber-500/[0.06] border-amber-200 dark:border-amber-500/30'
               }`}>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <span className="label-mono text-slate-700 dark:text-slate-200 font-bold">
                     1. Entorno seguro (HTTPS)
                   </span>
                   {step1Done ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   ) : (
-                    <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0" />
                   )}
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -671,14 +670,14 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <button
                       onClick={openHttpsVersion}
-                      className="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold cursor-pointer"
+                      className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold cursor-pointer"
                     >
                       Ir a HTTPS (:{pushConfig?.httpsPort})
                     </button>
                     {pushConfig?.caAvailable && (
                       <button
                         onClick={downloadCaCertificate}
-                        className="px-2.5 py-1 rounded-lg border border-teal-300 dark:border-teal-800 text-teal-700 dark:text-teal-300 text-[11px] font-semibold cursor-pointer"
+                        className="px-2.5 py-1 rounded border border-emerald-300 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold cursor-pointer"
                       >
                         Descargar CA
                       </button>
@@ -688,23 +687,23 @@ export const BrowserNotificationControls: React.FC<Props> = ({
               </div>
 
               {/* Step 2: Browser & OS Permission */}
-              <div className={`rounded-xl p-3 border ${
+              <div className={`rounded-lg p-3.5 border-[1.5px] ${
                 step2Done
-                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60'
+                  ? 'bg-emerald-50/50 dark:bg-emerald-500/[0.06] border-emerald-200 dark:border-emerald-500/30'
                   : permission === 'denied'
-                  ? 'bg-rose-50/60 dark:bg-rose-950/20 border-rose-200 dark:border-rose-900/60'
-                  : 'bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-800'
+                  ? 'bg-rose-50/60 dark:bg-rose-500/[0.06] border-rose-200 dark:border-rose-500/30'
+                  : 'bg-slate-50 dark:bg-[#0f1115] border-slate-200 dark:border-white/10'
               }`}>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <span className="label-mono text-slate-700 dark:text-slate-200 font-bold">
                     2. Permiso en Windows / Android
                   </span>
                   {step2Done ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   ) : permission === 'denied' ? (
-                    <AlertTriangle className="w-4 h-4 text-rose-600 dark:text-rose-400 shrink-0" />
+                    <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0" />
                   ) : (
-                    <span className="text-[10px] font-semibold text-slate-400">Pendiente</span>
+                    <span className="label-mono text-slate-400">Pendiente</span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -719,19 +718,19 @@ export const BrowserNotificationControls: React.FC<Props> = ({
               </div>
 
               {/* Step 3: Active Subscription */}
-              <div className={`rounded-xl p-3 border ${
+              <div className={`rounded-lg p-3.5 border-[1.5px] ${
                 step3Done
-                  ? 'bg-emerald-50/50 dark:bg-emerald-950/20 border-emerald-200/80 dark:border-emerald-900/60'
-                  : 'bg-white dark:bg-slate-900/70 border-slate-200 dark:border-slate-800'
+                  ? 'bg-emerald-50/50 dark:bg-emerald-500/[0.06] border-emerald-200 dark:border-emerald-500/30'
+                  : 'bg-slate-50 dark:bg-[#0f1115] border-slate-200 dark:border-white/10'
               }`}>
                 <div className="flex items-center justify-between gap-2 mb-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <span className="label-mono text-slate-700 dark:text-slate-200 font-bold">
                     3. Suscripción del dispositivo
                   </span>
                   {step3Done ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
                   ) : (
-                    <span className="text-[10px] font-semibold text-slate-400">Sin vincular</span>
+                    <span className="label-mono text-slate-400">Sin vincular</span>
                   )}
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
@@ -743,7 +742,7 @@ export const BrowserNotificationControls: React.FC<Props> = ({
                   <button
                     onClick={subscribeToPush}
                     disabled={isBusy || !supportsPush || (pushConfig !== null && !pushConfig.enabled)}
-                    className={`mt-2 px-3 py-1 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${accentPrimaryBtn}`}
+                    className={`mt-2 px-3 py-1 rounded text-[11px] font-semibold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${accentPrimaryBtn}`}
                   >
                     {isBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <BellRing className="w-3 h-3" />}
                     Activar en este dispositivo

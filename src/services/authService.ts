@@ -92,6 +92,33 @@ export const AuthService = {
     }
   },
 
+  async updateProfileName(name: string): Promise<{ user?: UserAccount; error?: string }> {
+    try {
+      const response = await apiFetch('/api/auth/profile', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: name.trim() }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.user) {
+        return { error: result.error || 'No se pudo actualizar el nombre completo.' };
+      }
+      const user: UserAccount = {
+        ...result.user,
+        mustChangePassword: Boolean(result.user.mustChangePassword),
+        password: '',
+      };
+      if (result.token) saveAuthToken(result.token);
+      localStorage.setItem(CURRENT_USER_KEY, JSON.stringify(user));
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('plantrabajo:user-updated', { detail: user }));
+      }
+      return { user };
+    } catch {
+      return { error: 'No se pudo conectar con el servidor.' };
+    }
+  },
+
   logout(): void {
     this.setCurrentUser(null);
   }

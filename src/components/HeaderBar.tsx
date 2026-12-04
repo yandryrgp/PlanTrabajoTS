@@ -36,29 +36,27 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
   const isBoss = currentUser?.role === 'jefe';
 
   return (
-    <header className="bg-white/95 dark:bg-[#0E1420]/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800/90 text-slate-900 dark:text-slate-100 sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+    <header className="bg-white/95 dark:bg-[#1a1d23]/95 backdrop-blur-md border-b-[1.5px] border-slate-200 dark:border-white/10 text-slate-900 dark:text-[#e2e8f0] sticky top-0 z-40">
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
         
         {/* Brand Zone */}
-        <div className="flex items-center gap-2.5 shrink-0">
-          <svg viewBox="0 0 32 32" fill="none" className="w-7 h-7 shrink-0" aria-hidden="true">
-            <rect width="32" height="32" rx="8" className="fill-blue-600" />
-            <rect x="7" y="8" width="10" height="4" rx="1.5" className="fill-white" />
-            <rect x="7" y="14" width="18" height="4" rx="1.5" className="fill-teal-300" />
-            <rect x="7" y="20" width="13" height="4" rx="1.5" className="fill-white/85" />
+        <div className="flex items-center gap-3 shrink-0">
+          <svg width="26" height="26" viewBox="0 0 32 32" fill="none" className="shrink-0" aria-hidden="true">
+            <rect width="32" height="32" rx="6" className="fill-blue-600 dark:fill-blue-500" />
+            <path d="M8 10h16M8 16h16M8 22h8" stroke="white" strokeWidth="3" strokeLinecap="round" />
           </svg>
-          <span className="font-display text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap">
+          <span className="font-display text-xl sm:text-2xl font-extrabold tracking-[-0.04em] text-slate-900 dark:text-white whitespace-nowrap">
             PlanTrabajo
           </span>
         </div>
 
         {/* Profile Switcher Tabs */}
-        <div className="flex items-center bg-slate-100 dark:bg-slate-800/80 p-1 rounded-xl border border-slate-200/80 dark:border-slate-700/70 shrink-0">
+        <div className="flex items-center bg-slate-100 dark:bg-[#0f1115] p-1 rounded border border-slate-200 dark:border-white/10 shrink-0">
           <button
             onClick={() => onSelectProfile('especialista')}
-            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`px-3 py-1.5 rounded text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
               activeProfile === 'especialista'
-                ? 'bg-blue-600 text-white shadow-xs'
+                ? 'bg-blue-600 dark:bg-blue-500 text-white'
                 : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
             }`}
           >
@@ -69,16 +67,16 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           {isBoss && (
             <button
               onClick={() => onSelectProfile('jefe')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3 py-1.5 rounded text-xs font-semibold transition-all flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
                 activeProfile === 'jefe'
-                  ? 'bg-teal-600 text-white shadow-xs'
+                  ? 'bg-emerald-600 dark:bg-emerald-500 text-white'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden sm:inline">Perfil</span> Jefe
               {isBossUnlocked ? (
-                <Unlock className={`w-3 h-3 shrink-0 ${activeProfile === 'jefe' ? 'text-teal-100' : 'text-emerald-500'}`} />
+                <Unlock className={`w-3 h-3 shrink-0 ${activeProfile === 'jefe' ? 'text-emerald-100' : 'text-emerald-500'}`} />
               ) : (
                 <Lock className="w-3 h-3 shrink-0 text-amber-500" />
               )}
@@ -87,27 +85,28 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
 
         {/* Right Controls & User Account */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0">
           {currentUser ? (
-            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 pl-2 pr-1 py-1 rounded-xl">
+            <div className="flex items-center gap-2 bg-slate-100/90 dark:bg-white/[0.06] border border-slate-200 dark:border-white/10 pl-2 pr-1.5 py-1 rounded">
               <div
-                className={`w-6 h-6 rounded-lg text-white flex items-center justify-center font-bold text-[11px] shrink-0 ${
-                  isBoss ? 'bg-teal-600' : 'bg-blue-600'
+                className={`w-5 h-5 rounded text-white flex items-center justify-center font-mono font-bold text-[10px] shrink-0 ${
+                  isBoss ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-blue-600 dark:bg-blue-500'
                 }`}
               >
                 {currentUser.name.charAt(0).toUpperCase()}
               </div>
-              <div className="hidden md:block text-left leading-tight max-w-[140px] lg:max-w-[180px] truncate">
-                <span className="text-xs font-semibold text-slate-900 dark:text-white block truncate">
+              <div className="hidden md:flex items-center gap-1.5 max-w-[220px] truncate">
+                <span className="label-mono text-slate-800 dark:text-slate-200 truncate">
                   {currentUser.name}
                 </span>
-                <span className="text-[10px] text-slate-500 dark:text-slate-400 block truncate">
+                <span className="text-slate-400 dark:text-white/30 text-[10px]">—</span>
+                <span className="label-mono text-slate-500 dark:text-slate-400 truncate">
                   {isBoss ? 'Jefatura' : (currentUser.title || 'Especialista')}
                 </span>
               </div>
               <button
                 onClick={onLogout}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 transition-colors cursor-pointer"
+                className="p-1 rounded text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-slate-200/70 dark:hover:bg-white/10 transition-colors cursor-pointer"
                 title="Cerrar Sesión"
                 aria-label="Cerrar Sesión"
               >
@@ -117,7 +116,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           ) : (
             <button
               onClick={onOpenAuth}
-              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <LogIn className="w-3.5 h-3.5" />
               <span>Acceder</span>
@@ -127,13 +126,13 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           {/* Notifications */}
           <button
             onClick={onOpenNotifications}
-            className="relative p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="relative p-2 rounded border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             title="Centro de Notificaciones"
             aria-label="Centro de Notificaciones"
           >
             <Bell className="w-4 h-4" />
             {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white text-[10px] font-bold tabular-nums rounded-full flex items-center justify-center border-2 border-white dark:border-[#0E1420]">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 bg-rose-600 text-white text-[10px] font-mono font-bold tabular-nums rounded flex items-center justify-center border border-white dark:border-[#1a1d23]">
                 {unreadCount > 9 ? '9+' : unreadCount}
               </span>
             )}
@@ -142,7 +141,7 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           {/* Keyboard Shortcuts */}
           <button
             onClick={onOpenShortcuts}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors hidden sm:flex items-center justify-center cursor-pointer"
+            className="p-2 rounded border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors hidden sm:flex items-center justify-center cursor-pointer"
             title="Atajos de teclado"
             aria-label="Atajos de teclado"
           >
@@ -152,11 +151,11 @@ export const HeaderBar: React.FC<HeaderBarProps> = ({
           {/* Theme Toggle */}
           <button
             onClick={onToggleDarkMode}
-            className="p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
+            className="p-2 rounded border border-slate-200 dark:border-white/10 bg-slate-100/80 dark:bg-white/[0.06] hover:bg-slate-200/80 dark:hover:bg-white/10 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors cursor-pointer"
             title={isDarkMode ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro'}
             aria-label="Cambiar tema"
           >
-            {isDarkMode ? <Sun className="w-4 h-4 text-amber-500" /> : <Moon className="w-4 h-4 text-blue-600" />}
+            {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-blue-600" />}
           </button>
         </div>
 

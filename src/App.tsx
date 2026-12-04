@@ -15,8 +15,10 @@ import { exportPlanToPdf } from './utils/pdfExporter';
 import { BrowserNotificationControls } from './components/BrowserNotificationControls';
 import { apiFetch } from './services/apiClient';
 import { getCurrentMonthLabel } from './utils/monthUtils';
+import { FeedbackProvider, useFeedback } from './components/FeedbackProvider';
 
-export default function App() {
+function AppContent() {
+  const { notify } = useFeedback();
   // Current authenticated user session (default to stored or first demo user)
   const [currentUser, setCurrentUser] = useState<UserAccount | null>(() => {
     return AuthService.getCurrentUser();
@@ -68,8 +70,18 @@ export default function App() {
       setIsBossUnlocked(false);
       setIsAuthModalOpen(false);
     };
+    const handleUserUpdated = (event: Event) => {
+      const updatedUser = (event as CustomEvent<UserAccount>).detail;
+      if (updatedUser) {
+        setCurrentUser(updatedUser);
+      }
+    };
     window.addEventListener('plantrabajo:auth-expired', handleExpiredSession);
-    return () => window.removeEventListener('plantrabajo:auth-expired', handleExpiredSession);
+    window.addEventListener('plantrabajo:user-updated', handleUserUpdated);
+    return () => {
+      window.removeEventListener('plantrabajo:auth-expired', handleExpiredSession);
+      window.removeEventListener('plantrabajo:user-updated', handleUserUpdated);
+    };
   }, []);
 
   useEffect(() => {
@@ -273,7 +285,11 @@ export default function App() {
       setHasUnsavedPlanChanges(false);
       setIsBossUnlocked(false);
       setIsAuthModalOpen(false);
-      window.alert(`No se pudieron cargar los datos de esta cuenta. ${detail}`);
+      notify({
+        variant: 'error',
+        title: 'Error al iniciar sesión',
+        message: `No se pudieron cargar los datos de esta cuenta. ${detail}`,
+      });
     }
   };
 
@@ -292,7 +308,11 @@ export default function App() {
       setIsPasswordChangeRequired(false);
     } catch (error) {
       const detail = error instanceof Error ? error.message : 'Error desconocido.';
-      window.alert(`No se pudieron cargar los datos después de cambiar la contraseña. ${detail}`);
+      notify({
+        variant: 'error',
+        title: 'Error de sincronización',
+        message: `No se pudieron cargar los datos después de cambiar la contraseña. ${detail}`,
+      });
     }
   };
 
@@ -307,7 +327,11 @@ export default function App() {
       await sqliteService.flushPendingWrites();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No se pudieron completar los guardados pendientes.';
-      window.alert(`No se cerró la sesión para proteger tus cambios. ${message}`);
+      notify({
+        variant: 'error',
+        title: 'Cierre de sesión detenido',
+        message: `No se cerró la sesión para proteger tus cambios. ${message}`,
+      });
       return;
     }
 
@@ -362,22 +386,27 @@ export default function App() {
 
   if (!currentUser) {
     return (
-      <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 transition-colors">
-        <AuthModal
-          isOpen={true}
-          isMandatory={true}
-          onSuccess={handleAuthSuccess}
-          initialRole={activeProfile}
-          initialTab="login"
-          isDarkMode={isDarkMode}
-          onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
-        />
+      <div className="min-h-screen relative bg-[#f4f6f9] dark:bg-[#0f1115] text-slate-900 dark:text-[#e2e8f0] transition-colors">
+        <div className="fixed inset-0 dot-grid pointer-events-none" aria-hidden="true" />
+        <div className="relative z-10">
+          <AuthModal
+            isOpen={true}
+            isMandatory={true}
+            onSuccess={handleAuthSuccess}
+            initialRole={activeProfile}
+            initialTab="login"
+            isDarkMode={isDarkMode}
+            onToggleDarkMode={() => setIsDarkMode(!isDarkMode)}
+          />
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F8FA] dark:bg-[#0B0F17] text-slate-900 dark:text-slate-100 font-sans transition-colors">
+    <div className="min-h-screen relative bg-[#f4f6f9] dark:bg-[#0f1115] text-slate-900 dark:text-[#e2e8f0] font-sans transition-colors">
+      <div className="fixed inset-0 dot-grid pointer-events-none" aria-hidden="true" />
+      <div className="relative z-10 flex flex-col min-h-screen">
       
       <HeaderBar
         activeProfile={activeProfile}
@@ -402,7 +431,7 @@ export default function App() {
         />
       )}
 
-      <main className="pb-16">
+      <main className="flex-1 pb-12">
         {activeProfile === 'especialista' ? (
           <SpecialistView
             plan={currentPlan}
@@ -454,6 +483,15 @@ export default function App() {
         onClose={() => setIsShortcutsOpen(false)}
       />
 
+      </div>
     </div>
+  );
+}
+
+export default function App() {
+  return (
+    <FeedbackProvider>
+      <AppContent />
+    </FeedbackProvider>
   );
 }

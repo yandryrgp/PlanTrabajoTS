@@ -644,6 +644,48 @@ async function startServer() {
     next();
   });
 
+  app.put('/api/auth/profile', async (req: AuthRequest, res) => {
+    const cleanName = String(req.body?.name || '').trim().replace(/\s+/g, ' ');
+    if (cleanName.length < 2) {
+      return res.status(400).json({ error: 'Indique el nombre completo del especialista.' });
+    }
+    const existingUser = await db.get<any>('SELECT * FROM users WHERE id=?', req.auth!.id);
+    if (!existingUser) {
+      return res.status(404).json({ error: 'Cuenta no encontrada.' });
+    }
+    const duplicateName = await db.get<any>(
+      'SELECT id FROM users WHERE lower(name)=lower(?) AND id<>? LIMIT 1',
+      cleanName,
+      existingUser.id,
+    );
+    if (duplicateName) {
+      return res.status(409).json({ error: 'Ya existe otra cuenta registrada con ese nombre completo.' });
+    }
+
+    const oldName = String(existingUser.name || '');
+    if (oldName !== cleanName) {
+      await withTransaction(async () => {
+        await db.run('UPDATE users SET name=? WHERE id=?', cleanName, existingUser.id);
+        await db.run('UPDATE plans SET specialist_name=? WHERE lower(specialist_name)=lower(?)', cleanName, oldName);
+        await db.run('UPDATE tasks SET especialista=? WHERE lower(especialista)=lower(?)', cleanName, oldName);
+        await db.run('UPDATE assigned_tasks SET target_specialist=? WHERE lower(target_specialist)=lower(?)', cleanName, oldName);
+        await db.run('UPDATE assigned_tasks SET assigned_by=? WHERE lower(assigned_by)=lower(?)', cleanName, oldName);
+        await db.run('UPDATE plan_reviews SET author=? WHERE lower(author)=lower(?)', cleanName, oldName);
+        await db.run('UPDATE notifications SET target_user=? WHERE lower(target_user)=lower(?)', cleanName, oldName);
+      });
+    }
+
+    const updatedUser = await db.get<any>('SELECT * FROM users WHERE id=?', existingUser.id);
+    const payload: AuthPayload = {
+      id: updatedUser.id,
+      name: updatedUser.name,
+      email: updatedUser.email,
+      role: updatedUser.role,
+    };
+    const token = jwt.sign(payload, JWT_SECRET, { expiresIn: TOKEN_TTL });
+    return res.json({ ok: true, token, user: publicUser(updatedUser) });
+  });
+
   app.post('/api/users', allowRoles('jefe'), async (req: AuthRequest, res) => {
     const name = String(req.body?.name || '').trim();
     const username = String(req.body?.username || '').trim().toLowerCase();

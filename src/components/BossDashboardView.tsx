@@ -135,17 +135,17 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
       {/* Banner message */}
       {actionSuccess && (
-        <div className="px-4 py-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/70 border-l-4 border-l-emerald-600 text-emerald-800 dark:text-emerald-200 rounded-xl text-xs font-semibold flex items-center gap-2.5 animate-fadeIn">
+        <div className="px-4 py-3 bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-200 rounded-lg text-xs font-semibold flex items-center gap-2.5 animate-fadeIn">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
           <span>{actionSuccess}</span>
         </div>
       )}
 
       {/* SECTION 1: Orientaciones e Indicaciones */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded bg-amber-50 dark:bg-amber-500/10 border border-amber-200/80 dark:border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
               <Megaphone className="w-4 h-4" />
             </div>
             <div>
@@ -160,15 +160,15 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
           <button
             onClick={() => setShowDirectiveForm(!showDirectiveForm)}
-            className="px-3.5 py-2 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3.5 py-2 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Nueva Indicación
           </button>
         </div>
 
         {showDirectiveForm && (
-          <form onSubmit={handleAddDirective} className="p-5 bg-amber-50/40 dark:bg-amber-950/15 border-b border-slate-200 dark:border-slate-800 space-y-3 animate-fadeIn">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Redactar Indicación Oficial</h4>
+          <form onSubmit={handleAddDirective} className="p-5 bg-amber-50/40 dark:bg-[#13161b] border-b border-slate-200 dark:border-white/10 space-y-3 animate-fadeIn">
+            <h4 className="label-mono">Redactar Indicación Oficial</h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
@@ -178,7 +178,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
                   placeholder="Título o Asunto de la Orientación..."
                   value={newDirTitle}
                   onChange={(e) => setNewDirTitle(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 font-medium"
+                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 font-medium"
                 />
               </div>
 
@@ -186,7 +186,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
                 <select
                   value={newDirPriority}
                   onChange={(e) => setNewDirPriority(e.target.value as any)}
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 font-semibold"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 font-semibold"
                 >
                   <option value="normal">Prioridad Normal</option>
                   <option value="alta">Prioridad Alta</option>
@@ -201,20 +201,20 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
               placeholder="Escriba aquí los detalles, lineamientos de cumplimiento o plazos de entrega..."
               value={newDirContent}
               onChange={(e) => setNewDirContent(e.target.value)}
-              className="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 resize-none"
+              className="w-full px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 resize-none"
             />
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowDirectiveForm(false)}
-                className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl cursor-pointer"
+                className="px-3.5 py-1.5 bg-slate-100 dark:bg-[#0f1115] hover:bg-slate-200 dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
               >
                 <Send className="w-3.5 h-3.5" /> Publicar Indicación
               </button>
@@ -222,17 +222,17 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
           </form>
         )}
 
-        <div className="divide-y md:divide-y-0 md:grid md:grid-cols-2 md:divide-x divide-slate-200/80 dark:divide-slate-800">
+        <div className="divide-y md:divide-y-0 md:grid md:grid-cols-2 md:divide-x divide-slate-200/80 dark:divide-white/10">
           {directives.length === 0 ? (
             <div className="col-span-2 text-center py-8 text-xs text-slate-400">
               No hay indicaciones activas publicadas.
             </div>
           ) : (
             directives.map(dir => (
-              <div key={dir.id} className="p-5 flex flex-col justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors">
+              <div key={dir.id} className="p-5 flex flex-col justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors">
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className={`text-[11px] uppercase font-bold tracking-wider inline-flex items-center gap-1.5 ${
+                    <span className={`label-mono inline-flex items-center gap-1.5 ${
                       dir.priority === 'urgente'
                         ? 'text-rose-600 dark:text-rose-400'
                         : dir.priority === 'alta'
@@ -251,7 +251,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
                     <button
                       onClick={() => handleDeleteDirective(dir.id)}
-                      className="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                      className="text-slate-400 hover:text-rose-500 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                       title="Eliminar indicación"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -260,7 +260,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">{dir.title}</h4>
                   <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-wrap">{dir.content}</p>
                 </div>
-                <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between">
+                <div className="text-[11px] text-slate-400 pt-2 border-t border-slate-100 dark:border-white/10 flex items-center justify-between">
                   <span className="font-mono tabular-nums">Publicado: {new Date(dir.date).toLocaleDateString()}</span>
                   <span className="text-teal-600 dark:text-teal-400 font-medium">Visible para Especialistas</span>
                 </div>
@@ -271,10 +271,10 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
       </section>
 
       {/* SECTION 2: Asignación Directa de Tareas */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200/80 dark:border-blue-800/60 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded bg-blue-50 dark:bg-blue-500/10 border border-blue-200/80 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
               <BookmarkCheck className="w-4 h-4" />
             </div>
             <div>
@@ -289,23 +289,23 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
           <button
             onClick={() => setShowTaskForm(!showTaskForm)}
-            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3.5 py-2 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Asignar Tarea
           </button>
         </div>
 
         {showTaskForm && (
-          <form onSubmit={handleAssignTask} className="p-5 bg-blue-50/40 dark:bg-blue-950/15 border-b border-slate-200 dark:border-slate-800 space-y-3 animate-fadeIn">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Definir Tarea Asignada</h4>
+          <form onSubmit={handleAssignTask} className="p-5 bg-blue-50/40 dark:bg-[#13161b] border-b border-slate-200 dark:border-white/10 space-y-3 animate-fadeIn">
+            <h4 className="label-mono">Definir Tarea Asignada</h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Destinatario</label>
+                <label className="label-mono block mb-1">Destinatario</label>
                 <select
                   value={targetSpecialist}
                   onChange={(e) => setTargetSpecialist(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600 font-semibold"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-blue-500 font-semibold"
                 >
                   <option value="ALL">Todos los Especialistas (General)</option>
                   {knownSpecialists.map(sp => (
@@ -317,24 +317,24 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
               {targetSpecialist === 'CUSTOM' && (
                 <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Nombre Especialista</label>
+                  <label className="label-mono block mb-1">Nombre Especialista</label>
                   <input
                     type="text"
                     required
                     placeholder="Ej. Ing. Juan Pérez"
                     value={customSpecialist}
                     onChange={(e) => setCustomSpecialist(e.target.value)}
-                    className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                    className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Proyecto</label>
+                <label className="label-mono block mb-1">Proyecto</label>
                 <select
                   value={taskProject}
                   onChange={(e) => setTaskProject(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
                 >
                   {projects.map(p => (
                     <option key={p.id} value={p.name}>{p.name}</option>
@@ -343,26 +343,26 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Duración (Días)</label>
+                <label className="label-mono block mb-1">Duración (Días)</label>
                 <input
                   type="text"
                   placeholder="Ej. 2, 1/2, 3"
                   value={taskDuration}
                   onChange={(e) => setTaskDuration(e.target.value)}
-                  className="w-full px-3 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-blue-600"
+                  className="w-full px-3 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-blue-500"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Descripción de la Tarea</label>
+              <label className="label-mono block mb-1">Descripción de la Tarea</label>
               <input
                 type="text"
                 required
                 placeholder="Describa la tarea o encomienda..."
                 value={taskDesc}
                 onChange={(e) => setTaskDesc(e.target.value)}
-                className="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+                className="w-full px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
               />
             </div>
 
@@ -370,13 +370,13 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTaskForm(false)}
-                className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl cursor-pointer"
+                className="px-3.5 py-1.5 bg-slate-100 dark:bg-[#0f1115] hover:bg-slate-200 dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Confirmar Asignación
               </button>
@@ -387,15 +387,15 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-[#0E1420] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider border-b border-slate-200 dark:border-slate-800">
-                <th className="py-2.5 px-5">Destinatario</th>
-                <th className="py-2.5 px-4">Proyecto</th>
-                <th className="py-2.5 px-4">Descripción de la Tarea</th>
-                <th className="py-2.5 px-4 text-right">Duración</th>
-                <th className="py-2.5 px-5 text-right">Acción</th>
+              <tr className="bg-slate-50 dark:bg-[#13161b] border-b-[1.5px] border-slate-200 dark:border-white/10">
+                <th className="py-3 px-5 label-mono">Destinatario</th>
+                <th className="py-3 px-4 label-mono">Proyecto</th>
+                <th className="py-3 px-4 label-mono">Descripción de la Tarea</th>
+                <th className="py-3 px-4 text-right label-mono">Duración</th>
+                <th className="py-3 px-5 text-right label-mono">Acción</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200/80 dark:divide-slate-800/80">
+            <tbody className="divide-y divide-slate-200/80 dark:divide-white/10">
               {assignedTasks.length === 0 ? (
                 <tr>
                   <td colSpan={5} className="py-8 text-center text-slate-400">
@@ -404,7 +404,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
                 </tr>
               ) : (
                 assignedTasks.map(task => (
-                  <tr key={task.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors">
+                  <tr key={task.id} className="hover:bg-slate-50/80 dark:hover:bg-white/[0.03] transition-colors">
                     <td className="py-3 px-5">
                       <span className={`font-semibold inline-flex items-center gap-1.5 ${
                         task.targetSpecialist === 'ALL'
@@ -425,7 +425,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
                     <td className="py-3 px-5 text-right">
                       <button
                         onClick={() => handleDeleteAssignedTask(task.id)}
-                        className="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
+                        className="text-slate-400 hover:text-rose-500 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                         title="Eliminar asignación"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -440,10 +440,10 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
       </section>
 
       {/* SECTION 3: Plantilla de Tareas Internas */}
-      <section className="bg-white dark:bg-[#111827] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-slate-800">
+      <section className="bg-white dark:bg-[#1a1d23] rounded-lg border-[1.5px] border-slate-200 dark:border-white/10 overflow-hidden">
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200/80 dark:border-white/10">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200/80 dark:border-teal-800/60 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded bg-teal-50 dark:bg-teal-500/10 border border-teal-200/80 dark:border-teal-500/30 text-teal-600 dark:text-teal-400 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4" />
             </div>
             <div>
@@ -458,37 +458,37 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
           <button
             onClick={() => setShowTemplateAdd(!showTemplateAdd)}
-            className="px-3.5 py-2 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            className="px-3.5 py-2 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Plus className="w-4 h-4" /> Añadir a la Plantilla
           </button>
         </div>
 
         {showTemplateAdd && (
-          <form onSubmit={handleAddTemplateItem} className="p-5 bg-teal-50/40 dark:bg-teal-950/15 border-b border-slate-200 dark:border-slate-800 space-y-3 animate-fadeIn">
-            <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">Añadir Actividad Institucional</h4>
+          <form onSubmit={handleAddTemplateItem} className="p-5 bg-teal-50/40 dark:bg-[#13161b] border-b border-slate-200 dark:border-white/10 space-y-3 animate-fadeIn">
+            <h4 className="label-mono">Añadir Actividad Institucional</h4>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Descripción de la Actividad</label>
+                <label className="label-mono block mb-1">Descripción de la Actividad</label>
                 <input
                   type="text"
                   required
                   placeholder="Ej. Matutino técnico, Consejo de dirección..."
                   value={newTmplTask}
                   onChange={(e) => setNewTmplTask(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white focus:outline-none focus:border-teal-600"
+                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white focus:outline-none focus:border-teal-500"
                 />
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">Duración (fracción o días)</label>
+                <label className="label-mono block mb-1">Duración (fracción o días)</label>
                 <input
                   type="text"
                   placeholder="Ej. 1/2 o 1"
                   value={newTmplDuration}
                   onChange={(e) => setNewTmplDuration(e.target.value)}
-                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-teal-600"
+                  className="w-full px-3.5 py-2 text-xs bg-white dark:bg-[#0f1115] border border-slate-300 dark:border-white/10 rounded text-slate-900 dark:text-white font-mono tabular-nums focus:outline-none focus:border-teal-500"
                 />
               </div>
             </div>
@@ -497,13 +497,13 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setShowTemplateAdd(false)}
-                className="px-3.5 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-xl cursor-pointer"
+                className="px-3.5 py-1.5 bg-slate-100 dark:bg-[#0f1115] hover:bg-slate-200 dark:hover:bg-white/[0.06] border border-slate-200 dark:border-white/10 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="submit"
-                className="px-4 py-1.5 bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold rounded-xl flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-1.5 bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold rounded flex items-center gap-1.5 cursor-pointer"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" /> Guardar en Plantilla
               </button>
@@ -511,14 +511,14 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
           </form>
         )}
 
-        <div className="divide-y sm:divide-y-0 sm:grid sm:grid-cols-2 sm:divide-x divide-slate-200/80 dark:divide-slate-800">
+        <div className="divide-y sm:divide-y-0 sm:grid sm:grid-cols-2 sm:divide-x divide-slate-200/80 dark:divide-white/10">
           {templateTasks.map((item, idx) => (
             <div
               key={item.id}
-              className="px-5 py-3.5 flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-slate-800/80 hover:bg-slate-50/70 dark:hover:bg-slate-800/30 transition-colors"
+              className="px-5 py-3.5 flex items-center justify-between gap-3 border-b border-slate-200/80 dark:border-white/10 hover:bg-slate-50/70 dark:hover:bg-white/[0.03] transition-colors"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-6 h-6 rounded-lg bg-teal-50 dark:bg-teal-950/60 border border-teal-200 dark:border-teal-800/70 text-teal-700 dark:text-teal-300 flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0">
+                <span className="w-6 h-6 rounded bg-teal-50 dark:bg-teal-500/10 border border-teal-200 dark:border-teal-500/30 text-teal-700 dark:text-teal-300 flex items-center justify-center font-mono tabular-nums font-bold text-xs shrink-0">
                   {idx + 1}
                 </span>
                 <div className="min-w-0">
@@ -531,7 +531,7 @@ export const BossDashboardView: React.FC<BossDashboardViewProps> = ({
 
               <button
                 onClick={() => handleDeleteTemplateItem(item.id)}
-                className="text-slate-400 hover:text-rose-500 p-1 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
+                className="text-slate-400 hover:text-rose-500 p-1 rounded hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors shrink-0 cursor-pointer"
                 title="Eliminar de la plantilla"
               >
                 <Trash2 className="w-3.5 h-3.5" />
