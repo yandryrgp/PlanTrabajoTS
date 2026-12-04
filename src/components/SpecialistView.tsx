@@ -137,11 +137,6 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     return sqliteService.subscribe(refreshBossData);
   }, [plan.especialista, plan.mes]);
 
-  const handleHeaderChange = (field: 'mes' | 'especialista', val: string) => {
-    pushHistory(plan);
-    updatePlan({ ...plan, [field]: val });
-  };
-
   // Task operations
   const handleAddTaskSubmit = (taskData: Omit<TareaItem, 'id' | 'no'>) => {
     pushHistory(plan);
