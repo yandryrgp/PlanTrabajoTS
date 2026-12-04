@@ -57,8 +57,9 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
 
   const currentYear = new Date().getFullYear();
   const currentYearMonths = Array.from({ length: 12 }, (_, index) => {
-    const label = new Intl.DateTimeFormat('es-ES', { month: 'long', year: 'numeric' })
+    const monthName = new Intl.DateTimeFormat('es-ES', { month: 'long' })
       .format(new Date(currentYear, index, 1));
+    const label = `${monthName} ${currentYear}`;
     return label.charAt(0).toLocaleUpperCase('es-ES') + label.slice(1);
   });
   const monthSortValue = (value: string) => {
