@@ -3,21 +3,23 @@ import {
   Plus, FileSpreadsheet, Download, Upload, Send, Save, FolderKanban, 
   Sparkles, Undo2, ArrowUp, ArrowDown, Edit2, Copy, Trash2, 
   Calendar, User, Clock, CheckCircle2, AlertCircle, FileText,
-  Megaphone, BookmarkCheck, Check, AlertTriangle, XCircle, ChevronDown, ChevronUp
+  Megaphone, BookmarkCheck, Check, AlertTriangle, XCircle, ChevronDown, ChevronUp, History
 } from 'lucide-react';
 import { PlanTrabajo, TareaItem, ProjectCatalogItem, BossDirective, AssignedTask, PlanStatus, UserAccount } from '../types';
 import { parseDuration, formatDurationTotal } from '../utils/durationParser';
 import { exportPlanToPdf } from '../utils/pdfExporter';
 import { SharedStorage } from '../services/sharedStorage';
-import { sqliteService } from '../services/sqliteService';
+import { sqliteService, SpecialistPlanOption } from '../services/sqliteService';
 import { ProjectManagerModal } from './ProjectManagerModal';
 import { TaskEditorModal } from './TaskEditorModal';
 import { parseDocxPlan } from '../utils/docxParser';
+import { getCurrentMonthLabel, isSameMonthLabel } from '../utils/monthUtils';
 
 interface SpecialistViewProps {
   plan: PlanTrabajo;
   hasUnsavedChanges: boolean;
   onUpdatePlan: (newPlan: PlanTrabajo) => void;
+  onSelectPlan?: (newPlan: PlanTrabajo) => void;
   projects: ProjectCatalogItem[];
   onUpdateProjects: (newProjects: ProjectCatalogItem[]) => void;
   sharedFolderPath: string;
@@ -29,6 +31,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   plan,
   hasUnsavedChanges,
   onUpdatePlan,
+  onSelectPlan,
   projects,
   onUpdateProjects,
   sharedFolderPath,
@@ -39,9 +42,18 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   planRef.current = plan;
   const onUpdatePlanRef = useRef(onUpdatePlan);
   onUpdatePlanRef.current = onUpdatePlan;
+  const onSelectPlanRef = useRef(onSelectPlan);
+  onSelectPlanRef.current = onSelectPlan;
+  const hasUnsavedChangesRef = useRef(hasUnsavedChanges);
+  hasUnsavedChangesRef.current = hasUnsavedChanges;
+
   const updatePlan = (nextPlan: PlanTrabajo) => {
     planRef.current = nextPlan;
     onUpdatePlanRef.current(nextPlan);
+  };
+  const selectPlan = (nextPlan: PlanTrabajo) => {
+    planRef.current = nextPlan;
+    (onSelectPlanRef.current || onUpdatePlanRef.current)(nextPlan);
   };
 
   const [history, setHistory] = useState<PlanTrabajo[]>([]);
@@ -52,6 +64,11 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
   const [isSendingPlan, setIsSendingPlan] = useState(false);
   const [isSavingChanges, setIsSavingChanges] = useState(false);
   const [autosaveNotice, setAutosaveNotice] = useState<string | null>(null);
+
+  const specialistOwner = (currentUser?.name || plan.especialista || '').trim();
+  const [planOptions, setPlanOptions] = useState<SpecialistPlanOption[]>(() =>
+    SharedStorage.getSpecialistPlanOptions(specialistOwner)
+  );
 
   // Directives and Assigned Tasks
   const [directives, setDirectives] = useState<BossDirective[]>([]);
@@ -76,28 +93,36 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
 
-  // Sync directives & assigned tasks on mount and periodically
+  // Sync directives, assigned tasks & saved plans on mount and periodically
   const refreshBossData = () => {
     setDirectives(SharedStorage.getDirectives().filter(d => d.active));
     setAssignedTasks(SharedStorage.getAssignedTasks());
 
+    const currentPlan = planRef.current;
+    const owner = (currentUser?.name || currentPlan.especialista || '').trim();
+    setPlanOptions(SharedStorage.getSpecialistPlanOptions(owner));
+
     // Always merge review metadata into the latest plan, never into a stale
     // plan captured by the polling subscription (which could erase edited tasks).
-    const currentPlan = planRef.current;
     const sentList = SharedStorage.getSentPlans();
     const mySentPlan = sentList.find(
       sp => sp.sentBy.toLowerCase() === currentPlan.especialista.toLowerCase() &&
-            sp.plan.mes.toLowerCase() === currentPlan.mes.toLowerCase()
+            isSameMonthLabel(sp.plan.mes, currentPlan.mes)
     );
     if (mySentPlan && (
       mySentPlan.status !== currentPlan.status ||
       (mySentPlan.comments?.length || 0) !== (currentPlan.comments?.length || 0)
     )) {
-      updatePlan({
+      const merged = {
         ...currentPlan,
         status: mySentPlan.status,
         comments: mySentPlan.comments
-      });
+      };
+      if (hasUnsavedChangesRef.current) {
+        updatePlan(merged);
+      } else {
+        selectPlan(merged);
+      }
     }
   };
 
@@ -105,7 +130,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     refreshBossData();
     // Server polling updates the shared cache; subscribe to those changes.
     return sqliteService.subscribe(refreshBossData);
-  }, [plan.especialista, plan.mes]);
+  }, [currentUser?.name, plan.especialista, plan.mes]);
 
   const handleHeaderChange = (field: 'mes' | 'especialista', val: string) => {
     pushHistory(plan);
@@ -279,19 +304,43 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
     setTimeout(() => setAutosaveNotice(null), 3000);
   };
 
+  // Switch between saved/previous plans or current month plan
+  const handleSelectPlanMonth = (targetMes: string) => {
+    if (!targetMes.trim() || isSameMonthLabel(targetMes, plan.mes)) return;
+    if (hasUnsavedChanges) {
+      if (!window.confirm('Tienes cambios sin guardar en el plan actual. ¿Deseas cambiar de plan y descartarlos?')) {
+        return;
+      }
+    }
+    const loadedPlan = SharedStorage.getCurrentPlan(specialistOwner, targetMes);
+    setHistory([]);
+    setSendStatusMsg(null);
+    selectPlan(loadedPlan);
+
+    const isBlankNew = loadedPlan.tareas.length === 0 && !loadedPlan.status;
+    setAutosaveNotice(
+      isBlankNew
+        ? `Nuevo plan listo para ${loadedPlan.mes}.`
+        : `Plan de ${loadedPlan.mes} cargado.`
+    );
+    setTimeout(() => setAutosaveNotice(null), 3000);
+  };
+
   // File IO: New, Open, Save JSON
   const handleNewPlan = () => {
-    if (!window.confirm('¿Crear un nuevo plan? Se perderán los cambios no guardados.')) return;
-    pushHistory(plan);
+    if (!window.confirm('¿Crear un nuevo plan para el mes actual? Se perderán los cambios no guardados.')) return;
+    const currentMonth = getCurrentMonthLabel();
+    setHistory([]);
+    setSendStatusMsg(null);
     const newPlan: PlanTrabajo = {
       schemaVersion: 1,
-      mes: 'Diciembre 2026',
-      especialista: plan.especialista,
+      mes: currentMonth,
+      especialista: currentUser?.name || plan.especialista,
       tareas: [],
       status: undefined,
       comments: []
     };
-    updatePlan(newPlan);
+    selectPlan(newPlan);
   };
 
   const handleSaveJson = () => {
@@ -619,7 +668,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
                   <User className="w-3.5 h-3.5 text-slate-400" /> Especialista Responsable
@@ -635,6 +684,53 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
               </div>
 
               <div>
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label
+                    htmlFor="specialist-plan-selector"
+                    className="text-xs font-semibold text-slate-600 dark:text-slate-400 flex items-center gap-1.5"
+                  >
+                    <History className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Selector de Plan
+                  </label>
+                  {!isSameMonthLabel(plan.mes, getCurrentMonthLabel()) && (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectPlanMonth(getCurrentMonthLabel())}
+                      className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer whitespace-nowrap"
+                    >
+                      Ir al mes actual
+                    </button>
+                  )}
+                </div>
+                <select
+                  id="specialist-plan-selector"
+                  value={planOptions.find(opt => isSameMonthLabel(opt.mes, plan.mes))?.mes || plan.mes}
+                  onChange={(e) => handleSelectPlanMonth(e.target.value)}
+                  className="w-full px-3.5 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/25 text-slate-900 dark:text-white transition-colors cursor-pointer"
+                  title="Seleccione un plan de trabajo guardado o vuelva al plan del mes actual"
+                >
+                  {planOptions.map(opt => {
+                    const taskLabel = opt.taskCount === 1 ? '1 tarea' : `${opt.taskCount} tareas`;
+                    const statusLabel = opt.source === 'new'
+                      ? 'Nuevo'
+                      : opt.source === 'draft'
+                      ? `Borrador · ${taskLabel}`
+                      : `${opt.status || 'Enviado'}${opt.version ? ` v${opt.version}` : ''} · ${taskLabel}`;
+                    const prefix = opt.isCurrentMonth ? 'Mes actual · ' : '';
+                    return (
+                      <option key={opt.mes} value={opt.mes}>
+                        {opt.mes} ({prefix}{statusLabel})
+                      </option>
+                    );
+                  })}
+                  {plan.mes.trim() && !planOptions.some(opt => isSameMonthLabel(opt.mes, plan.mes)) && (
+                    <option value={plan.mes}>
+                      {plan.mes} (En edición · Sin guardar)
+                    </option>
+                  )}
+                </select>
+              </div>
+
+              <div>
                 <label className="block text-xs font-semibold text-slate-600 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" /> Período / Mes del Plan
                 </label>
@@ -643,7 +739,7 @@ export const SpecialistView: React.FC<SpecialistViewProps> = ({
                   value={plan.mes}
                   onChange={(e) => handleHeaderChange('mes', e.target.value)}
                   className="w-full px-3.5 py-2 text-sm font-semibold bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-500/25 text-slate-900 dark:text-white transition-colors"
-                  placeholder="Ej. Noviembre 2026"
+                  placeholder={`Ej. ${getCurrentMonthLabel()}`}
                 />
               </div>
             </div>

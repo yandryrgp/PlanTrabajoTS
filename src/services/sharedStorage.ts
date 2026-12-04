@@ -2,7 +2,8 @@ import {
   PlanTrabajo, SentPlan, ProjectCatalogItem, PlanStatus, ReviewComment, 
   BossDirective, AssignedTask, InternalTaskTemplateItem, AppNotification, UserAccount 
 } from '../types';
-import { sqliteService } from './sqliteService';
+import { sqliteService, SpecialistPlanOption } from './sqliteService';
+import { getCurrentMonthLabel } from '../utils/monthUtils';
 
 // Initialize SQLite on load
 sqliteService.init().catch(err => console.warn('SQLite init error:', err));
@@ -32,8 +33,12 @@ export const SharedStorage = {
     // SQLite uses plantrabajo.db
   },
 
-  getCurrentPlan(specialistName: string = '', month: string = 'Noviembre 2026'): PlanTrabajo {
+  getCurrentPlan(specialistName: string = '', month: string = getCurrentMonthLabel()): PlanTrabajo {
     return sqliteService.getSpecialistCurrentPlan(specialistName, month);
+  },
+
+  getSpecialistPlanOptions(specialistName: string = ''): SpecialistPlanOption[] {
+    return sqliteService.getSpecialistPlanOptions(specialistName);
   },
 
   /**

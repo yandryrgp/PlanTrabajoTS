@@ -4,6 +4,22 @@ import {
   BossDirective, AssignedTask, InternalTaskTemplateItem, 
   AppNotification, UserAccount 
 } from '../types';
+import {
+  getCurrentMonthLabel,
+  isSameMonthLabel,
+  normalizeMonthLabel,
+  parseSpanishMonthSortValue,
+} from '../utils/monthUtils';
+
+export interface SpecialistPlanOption {
+  mes: string;
+  isCurrentMonth: boolean;
+  source: 'draft' | 'sent' | 'new';
+  status?: PlanStatus;
+  version?: number;
+  taskCount: number;
+  updatedAt?: string;
+}
 
 const CACHE_KEY = 'plantrabajo_client_cache_v1';
 
@@ -230,20 +246,27 @@ class SQLiteService {
 
   // --- PLANS & TASKS ---
 
-  getSpecialistCurrentPlan(specialistName: string, month: string = 'Noviembre 2026'): PlanTrabajo {
+  getSpecialistCurrentPlan(specialistName: string, month: string = getCurrentMonthLabel()): PlanTrabajo {
     const cleanSpec = (specialistName || '').trim().toLowerCase();
-    const cleanMonth = (month || '').trim().toLowerCase();
+    const targetMonth = (month || '').trim() || getCurrentMonthLabel();
 
     // Check drafts first
     const draft = this.cache.drafts.find(
-      (d) => d.especialista.trim().toLowerCase() === cleanSpec && d.mes.trim().toLowerCase() === cleanMonth
+      (d) => d.especialista.trim().toLowerCase() === cleanSpec && isSameMonthLabel(d.mes, targetMonth)
     );
-    if (draft) return draft;
+    const sent = this.cache.sentPlans.find(
+      (sp) => sp.sentBy.trim().toLowerCase() === cleanSpec && isSameMonthLabel(sp.plan.mes, targetMonth)
+    );
+
+    if (draft) {
+      return {
+        ...draft,
+        status: draft.status ?? sent?.status,
+        comments: draft.comments?.length ? draft.comments : (sent?.comments || []),
+      };
+    }
 
     // Otherwise check latest submitted plan for this specialist & month
-    const sent = this.cache.sentPlans.find(
-      (sp) => sp.sentBy.trim().toLowerCase() === cleanSpec && sp.plan.mes.trim().toLowerCase() === cleanMonth
-    );
     if (sent) {
       return {
         ...sent.plan,
@@ -252,7 +275,69 @@ class SQLiteService {
       };
     }
 
-    return this.getDefaultPlan(specialistName, month);
+    return this.getDefaultPlan(specialistName, targetMonth);
+  }
+
+  getSpecialistPlanOptions(specialistName: string): SpecialistPlanOption[] {
+    const cleanSpec = (specialistName || '').trim().toLowerCase();
+    const currentMonth = getCurrentMonthLabel();
+    const currentMonthKey = normalizeMonthLabel(currentMonth);
+    const optionsByMonth = new Map<string, SpecialistPlanOption>();
+
+    if (cleanSpec) {
+      // Sent plans are ordered newest-first (sent_at DESC, version DESC) from /api/bootstrap.
+      for (const sp of this.cache.sentPlans) {
+        if (sp.sentBy.trim().toLowerCase() !== cleanSpec) continue;
+        const mesLabel = (sp.plan.mes || '').trim();
+        const key = normalizeMonthLabel(mesLabel);
+        if (!key || optionsByMonth.has(key)) continue;
+
+        optionsByMonth.set(key, {
+          mes: key === currentMonthKey ? currentMonth : mesLabel,
+          isCurrentMonth: key === currentMonthKey,
+          source: 'sent',
+          status: sp.status,
+          version: sp.version,
+          taskCount: sp.plan.tareas.length,
+          updatedAt: sp.sentAt,
+        });
+      }
+
+      for (const draft of this.cache.drafts) {
+        if (draft.especialista.trim().toLowerCase() !== cleanSpec) continue;
+        const mesLabel = (draft.mes || '').trim();
+        const key = normalizeMonthLabel(mesLabel);
+        if (!key) continue;
+
+        const existingSent = optionsByMonth.get(key);
+        optionsByMonth.set(key, {
+          mes: key === currentMonthKey ? currentMonth : mesLabel,
+          isCurrentMonth: key === currentMonthKey,
+          source: 'draft',
+          status: draft.status ?? existingSent?.status,
+          version: existingSent?.version,
+          taskCount: draft.tareas.length,
+          updatedAt: existingSent?.updatedAt,
+        });
+      }
+    }
+
+    if (!optionsByMonth.has(currentMonthKey)) {
+      optionsByMonth.set(currentMonthKey, {
+        mes: currentMonth,
+        isCurrentMonth: true,
+        source: 'new',
+        taskCount: 0,
+      });
+    }
+
+    return Array.from(optionsByMonth.values()).sort((a, b) => {
+      if (a.isCurrentMonth && !b.isCurrentMonth) return -1;
+      if (!a.isCurrentMonth && b.isCurrentMonth) return 1;
+      const diff = parseSpanishMonthSortValue(b.mes) - parseSpanishMonthSortValue(a.mes);
+      if (diff !== 0) return diff;
+      return a.mes.localeCompare(b.mes, 'es');
+    });
   }
 
   async saveDraftPlan(plan: PlanTrabajo): Promise<void> {

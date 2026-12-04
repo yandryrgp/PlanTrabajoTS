@@ -1,6 +1,7 @@
 import mammoth from 'mammoth';
 import { PlanTrabajo, TareaItem } from '../types';
 import { parseDuration } from '../utils/durationParser';
+import { getCurrentMonthLabel } from './monthUtils';
 
 export async function parseDocxPlan(file: File): Promise<PlanTrabajo> {
   const arrayBuffer = await file.arrayBuffer();
@@ -8,7 +9,7 @@ export async function parseDocxPlan(file: File): Promise<PlanTrabajo> {
   const text = result.value || '';
   const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
 
-  let mes = 'Noviembre 2026';
+  let mes = getCurrentMonthLabel();
   let especialista = '';
   const tareas: TareaItem[] = [];
 

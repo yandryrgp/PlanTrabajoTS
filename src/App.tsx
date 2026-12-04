@@ -14,6 +14,7 @@ import { PlanTrabajo, ProjectCatalogItem, AppNotification, UserAccount } from '.
 import { exportPlanToPdf } from './utils/pdfExporter';
 import { BrowserNotificationControls } from './components/BrowserNotificationControls';
 import { apiFetch } from './services/apiClient';
+import { getCurrentMonthLabel } from './utils/monthUtils';
 
 export default function App() {
   // Current authenticated user session (default to stored or first demo user)
@@ -38,8 +39,9 @@ export default function App() {
   const [hasUnsavedPlanChanges, setHasUnsavedPlanChanges] = useState(false);
 
   const [currentPlan, setCurrentPlan] = useState<PlanTrabajo>(() => {
-    const plan = SharedStorage.getCurrentPlan();
     const user = AuthService.getCurrentUser();
+    const currentMonth = getCurrentMonthLabel();
+    const plan = SharedStorage.getCurrentPlan(user?.name || '', currentMonth);
     if (user && user.role === 'especialista' && plan.especialista !== user.name) {
       return { ...plan, especialista: user.name };
     }
@@ -190,6 +192,11 @@ export default function App() {
     setHasUnsavedPlanChanges(true);
   };
 
+  const handleSelectPlan = (selectedPlan: PlanTrabajo) => {
+    setCurrentPlan(selectedPlan);
+    setHasUnsavedPlanChanges(false);
+  };
+
   const handleUpdateProjects = (newProjects: ProjectCatalogItem[]) => {
     setProjects(newProjects);
     void SharedStorage.saveProjects(newProjects).catch((error) => {
@@ -208,6 +215,9 @@ export default function App() {
         return;
       }
     } else {
+      if (currentUser && !hasUnsavedPlanChanges) {
+        setCurrentPlan(SharedStorage.getCurrentPlan(currentUser.name, getCurrentMonthLabel()));
+      }
       setActiveProfile('especialista');
     }
   };
@@ -241,7 +251,7 @@ export default function App() {
 
       setRegistrationStatus('has-users');
       setHasUnsavedPlanChanges(false);
-      setCurrentPlan(SharedStorage.getCurrentPlan(user.name));
+      setCurrentPlan(SharedStorage.getCurrentPlan(user.name, getCurrentMonthLabel()));
       setProjects(SharedStorage.getProjects());
       setNotifications(SharedStorage.getNotificationsForUser(user));
       setCurrentUser(user);
@@ -275,7 +285,8 @@ export default function App() {
         AuthService.setCurrentUser(updatedUser);
         setCurrentUser(updatedUser);
         setProjects(SharedStorage.getProjects());
-        setCurrentPlan(SharedStorage.getCurrentPlan(updatedUser.name));
+        setHasUnsavedPlanChanges(false);
+        setCurrentPlan(SharedStorage.getCurrentPlan(updatedUser.name, getCurrentMonthLabel()));
         setNotifications(SharedStorage.getNotificationsForUser(updatedUser));
       }
       setIsPasswordChangeRequired(false);
@@ -397,6 +408,7 @@ export default function App() {
             plan={currentPlan}
             hasUnsavedChanges={hasUnsavedPlanChanges}
             onUpdatePlan={handleUpdatePlan}
+            onSelectPlan={handleSelectPlan}
             projects={projects}
             onUpdateProjects={handleUpdateProjects}
             sharedFolderPath={sharedFolderPath}
